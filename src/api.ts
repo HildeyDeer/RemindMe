@@ -1,0 +1,68 @@
+import { invoke } from "@tauri-apps/api/core";
+
+import type {
+  AppState,
+  ReminderKind,
+  Settings
+} from "./types";
+
+export function getState(): Promise<AppState> {
+  return invoke<AppState>("get_state");
+}
+
+export function getSettings(): Promise<Settings> {
+  return invoke<Settings>("get_settings");
+}
+
+export function updateSettings(settings: Settings): Promise<AppState> {
+  return invoke<AppState>("update_settings", { settings });
+}
+
+export function pauseAll(): Promise<AppState> {
+  return invoke<AppState>("pause_all");
+}
+
+export function resumeAll(): Promise<AppState> {
+  return invoke<AppState>("resume_all");
+}
+
+export function snooze(
+  kind: ReminderKind,
+  minutes?: number
+): Promise<AppState> {
+  return invoke<AppState>("snooze", {
+    kind,
+    minutes: minutes ?? null
+  });
+}
+
+export function resetTimer(kind: ReminderKind): Promise<AppState> {
+  return invoke<AppState>("reset_timer", { kind });
+}
+
+export function toggleReminder(
+  kind: ReminderKind,
+  enabled: boolean
+): Promise<AppState> {
+  return invoke<AppState>("toggle_reminder", { kind, enabled });
+}
+
+export function toErrorMessage(error: unknown): string {
+  if (typeof error === "string" && error.trim().length > 0) {
+    return error;
+  }
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message;
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error
+  ) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim().length > 0) {
+      return message;
+    }
+  }
+  return "Не удалось выполнить действие";
+}

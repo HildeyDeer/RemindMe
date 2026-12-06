@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RemindMe",
+  "version": "0.1.0",
+  "identifier": "com.remindme.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "RemindMe — напоминания о здоровье",
+        "width": 480,
+        "height": 760,
+        "minWidth": 400,
+        "minHeight": 580,
+        "resizable": true,
+        "center": true,
+        "visible": true,
+        "focus": true,
+        "alwaysOnTop": false,
+        "decorations": true,
+        "transparent": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src ipc: http://ipc.localhost http://127.0.0.1:1420 ws://127.0.0.1:1420"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "shortDescription": "Напоминания о воде, разминке и отдыхе глаз",
+    "longDescription": "RemindMe живёт в системном трее и напоминает пить воду, вставать и разминаться, а также давать отдых глазам.",
+    "category": "Productivity",
+    "copyright": "© 2026 RemindMe"
+  }
+}

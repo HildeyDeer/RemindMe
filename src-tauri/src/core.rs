@@ -1,0 +1,246 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use parking_lot::Mutex;
+use tauri::{AppHandle, Emitter, Manager};
+use tokio_util::sync::CancellationToken;
+
+use crate::settings::{self, SettingsDto};
+use crate::state::{
+    now_ms, AppStateDto, ReminderFiredDto, ReminderKind, RuntimeState, TimerTickDto,
+};
+use crate::timer;
+use crate::tray;
+
+pub struct AppCore {
+    app: AppHandle,
+    /// Сериализует команды и запись настроек. Состояние и диск не расходятся
+    /// при одновременных вызовах из UI и трея.
+    write_lock: Mutex<()>,
+    inner: Mutex<RuntimeState>,
+    tasks: Mutex<HashMap<ReminderKind, CancellationToken>>,
+    ticker: Mutex<Option<CancellationToken>>,
+    shutdown: CancellationToken,
+}
+
+impl AppCore {
+    pub fn new(app: AppHandle, settings: SettingsDto) -> Self {
+        let state = RuntimeState::new(settings, now_ms());
+
+        Self {
+            app,
+            write_lock: Mutex::new(()),
+            inner: Mutex::new(state),
+            tasks: Mutex::new(HashMap::with_capacity(ReminderKind::ALL.len())),
+            ticker: Mutex::new(None),
+            shutdown: CancellationToken::new(),
+        }
+    }
+
+    pub fn start(self: &Arc<Self>) {
+        {
+            let mut ticker = self.ticker.lock();
+            if ticker.is_some() {
+                return;
+            }
+
+            let token = CancellationToken::new();
+            *ticker = Some(token.clone());
+            tauri::async_runtime::spawn(timer::run_ticker(Arc::clone(self), token));
+        }
+
+        self.reschedule_timers();
+    }
+
+    pub fn shutdown(&self) {
+        self.shutdown.cancel();
+
+        if let Some(token) = self.ticker.lock().take() {
+            token.cancel();
+        }
+
+        let mut tasks = self.tasks.lock();
+        for token in tasks.values() {
+            token.cancel();
+        }
+        tasks.clear();
+    }
+
+    pub fn snapshot(&self) -> AppStateDto {
+        self.inner.lock().snapshot(now_ms())
+    }
+
+    pub fn settings(&self) -> SettingsDto {
+        self.inner.lock().settings().clone()
+    }
+
+    pub fn tick_payload(&self) -> TimerTickDto {
+        self.inner.lock().tick_payload(now_ms())
+    }
+
+    pub(crate) fn emit_tick_if_visible(&self) {
+        let Some(window) = self.app.get_webview_window("main") else {
+            return;
+        };
+
+        let visible = window.is_visible().unwrap_or(false);
+        let minimized = window.is_minimized().unwrap_or(false);
+        if !visible || minimized {
+            return;
+        }
+
+        let payload = self.tick_payload();
+        if let Err(error) = self.app.emit("timer-tick", &payload) {
+            eprintln!("Не удалось отправить timer-tick: {error}");
+        }
+    }
+
+    pub fn update_settings(
+        self: &Arc<Self>,
+        new_settings: SettingsDto,
+    ) -> Result<AppStateDto, String> {
+        self.commit(|state, now| state.apply_settings(new_settings, now))
+    }
+
+    pub fn pause_all(self: &Arc<Self>) -> Result<AppStateDto, String> {
+        self.commit(|state, now| {
+            state.pause_all(now);
+            Ok(())
+        })
+    }
+
+    pub fn resume_all(self: &Arc<Self>) -> Result<AppStateDto, String> {
+        self.commit(|state, now| {
+            state.resume_all(now);
+            Ok(())
+        })
+    }
+
+    pub fn snooze(
+        self: &Arc<Self>,
+        kind: ReminderKind,
+        minutes: Option<u32>,
+    ) -> Result<AppStateDto, String> {
+        self.commit(|state, now| {
+            let minutes = minutes.unwrap_or_else(|| state.settings().snooze_minutes);
+            state.snooze(kind, minutes, now)
+        })
+    }
+
+    pub fn reset_timer(self: &Arc<Self>, kind: ReminderKind) -> Result<AppStateDto, String> {
+        self.commit(|state, now| state.reset_timer(kind, now))
+    }
+
+    pub fn toggle_reminder(
+        self: &Arc<Self>,
+        kind: ReminderKind,
+        enabled: bool,
+    ) -> Result<AppStateDto, String> {
+        self.commit(|state, now| state.toggle_reminder(kind, enabled, now))
+    }
+
+    pub(crate) fn on_timer_due(&self, kind: ReminderKind, generation: u64) -> Option<i64> {
+        let now = now_ms();
+        let (snapshot, outcome, settings) = {
+            let mut state = self.inner.lock();
+
+            if !state.is_timer_current(kind, generation) {
+                return None;
+            }
+
+            let due_at = state.current_due_at(kind)?;
+            if now < due_at {
+                return Some(due_at);
+            }
+
+            let outcome = state.fire_if_due(kind, now)?;
+            let snapshot = state.snapshot(now);
+            let settings = state.settings().clone();
+            (snapshot, outcome, settings)
+        };
+
+        if let Err(error) = self.app.emit("state-updated", &snapshot) {
+            eprintln!("Не удалось отправить state-updated: {error}");
+        }
+
+        let payload = ReminderFiredDto {
+            kind,
+            fired_at: outcome.fired_at,
+            message: kind.message_ru().to_string(),
+        };
+        if let Err(error) = self.app.emit("reminder-fired", &payload) {
+            eprintln!("Не удалось отправить reminder-fired: {error}");
+        }
+
+        if settings.show_native_notifications {
+            crate::notifications::send_native(&self.app, kind);
+        }
+        if settings.show_window_on_reminder {
+            crate::notifications::show_main_window(&self.app);
+        }
+
+        Some(outcome.next_due_at)
+    }
+
+    fn commit<F>(self: &Arc<Self>, mutate: F) -> Result<AppStateDto, String>
+    where
+        F: FnOnce(&mut RuntimeState, i64) -> Result<(), String>,
+    {
+        let _write_guard = self.write_lock.lock();
+        let now = now_ms();
+
+        let snapshot = {
+            let mut state = self.inner.lock();
+            mutate(&mut state, now)?;
+            state.snapshot(now)
+        };
+
+        let save_result = settings::save(&self.app, &snapshot.settings);
+
+        self.reschedule_timers();
+        tray::update(&self.app, &snapshot);
+        self.apply_window_preferences(&snapshot.settings);
+
+        if let Err(error) = self.app.emit("state-updated", &snapshot) {
+            eprintln!("Не удалось отправить state-updated: {error}");
+        }
+
+        if let Err(error) = save_result {
+            // Состояние уже применено в памяти, но пользователь должен знать,
+            // что после перезапуска настройки могут не сохраниться.
+            return Err(format!(
+                "Изменение применено, но настройки не сохранены: {error}"
+            ));
+        }
+
+        Ok(snapshot)
+    }
+
+    fn apply_window_preferences(&self, settings: &SettingsDto) {
+        if let Some(window) = self.app.get_webview_window("main") {
+            if let Err(error) = window.set_always_on_top(settings.always_on_top) {
+                eprintln!("Не удалось изменить always-on-top: {error}");
+            }
+        }
+    }
+
+    pub(crate) fn reschedule_timers(self: &Arc<Self>) {
+        let specs = self.inner.lock().timer_specs();
+        let mut tasks = self.tasks.lock();
+
+        for token in tasks.values() {
+            token.cancel();
+        }
+        tasks.clear();
+
+        if self.shutdown.is_cancelled() {
+            return;
+        }
+
+        for spec in specs {
+            let token = CancellationToken::new();
+            tasks.insert(spec.kind, token.clone());
+            tauri::async_runtime::spawn(timer::run_timer(Arc::clone(self), spec, token));
+        }
+    }
+}

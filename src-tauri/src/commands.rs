@@ -1,0 +1,65 @@
+use std::sync::Arc;
+
+use tauri::State;
+
+use crate::core::AppCore;
+use crate::settings::SettingsDto;
+use crate::state::{AppStateDto, ReminderKind};
+
+#[tauri::command]
+pub fn get_state(core: State<'_, Arc<AppCore>>) -> AppStateDto {
+    core.snapshot()
+}
+
+#[tauri::command]
+pub fn get_settings(core: State<'_, Arc<AppCore>>) -> SettingsDto {
+    core.settings()
+}
+
+#[tauri::command]
+pub fn update_settings(
+    settings: SettingsDto,
+    core: State<'_, Arc<AppCore>>,
+) -> Result<AppStateDto, String> {
+    core_arc(&core).update_settings(settings)
+}
+
+#[tauri::command]
+pub fn pause_all(core: State<'_, Arc<AppCore>>) -> Result<AppStateDto, String> {
+    core_arc(&core).pause_all()
+}
+
+#[tauri::command]
+pub fn resume_all(core: State<'_, Arc<AppCore>>) -> Result<AppStateDto, String> {
+    core_arc(&core).resume_all()
+}
+
+#[tauri::command]
+pub fn snooze(
+    kind: ReminderKind,
+    minutes: Option<u32>,
+    core: State<'_, Arc<AppCore>>,
+) -> Result<AppStateDto, String> {
+    core_arc(&core).snooze(kind, minutes)
+}
+
+#[tauri::command]
+pub fn reset_timer(
+    kind: ReminderKind,
+    core: State<'_, Arc<AppCore>>,
+) -> Result<AppStateDto, String> {
+    core_arc(&core).reset_timer(kind)
+}
+
+#[tauri::command]
+pub fn toggle_reminder(
+    kind: ReminderKind,
+    enabled: bool,
+    core: State<'_, Arc<AppCore>>,
+) -> Result<AppStateDto, String> {
+    core_arc(&core).toggle_reminder(kind, enabled)
+}
+
+fn core_arc(core: &State<'_, Arc<AppCore>>) -> Arc<AppCore> {
+    Arc::clone(core.inner())
+}

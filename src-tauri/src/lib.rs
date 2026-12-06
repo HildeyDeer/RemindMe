@@ -1,0 +1,80 @@
+mod commands;
+mod core;
+mod notifications;
+mod settings;
+mod state;
+mod timer;
+mod tray;
+
+use std::sync::Arc;
+
+use tauri::{Manager, RunEvent, WindowEvent};
+
+use crate::core::AppCore;
+use crate::settings::SettingsDto;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_store::Builder::default().build())
+        .setup(|app| {
+            let handle = app.handle().clone();
+
+            let loaded_settings = match settings::load(&handle) {
+                Ok(settings) => settings,
+                Err(error) => {
+                    eprintln!("Не удалось загрузить настройки, используются значения по умолчанию: {error}");
+                    SettingsDto::default()
+                }
+            };
+
+            let start_minimized = loaded_settings.start_minimized;
+            let always_on_top = loaded_settings.always_on_top;
+            let core = Arc::new(AppCore::new(handle.clone(), loaded_settings));
+
+            app.manage(Arc::clone(&core));
+            tray::setup(&handle)?;
+
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_always_on_top(always_on_top);
+                if start_minimized {
+                    let _ = window.hide();
+                }
+            }
+
+            core.start();
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                // Крестик скрывает окно в трей. Полный выход — только через
+                // меню трея «Выход».
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_state,
+            commands::get_settings,
+            commands::update_settings,
+            commands::pause_all,
+            commands::resume_all,
+            commands::snooze,
+            commands::reset_timer,
+            commands::toggle_reminder,
+        ])
+        .build(tauri::generate_context!())
+        .expect("Не удалось собрать приложение RemindMe")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                if let Some(core) = app.try_state::<Arc<AppCore>>() {
+                    core.shutdown();
+                }
+            }
+        });
+}
