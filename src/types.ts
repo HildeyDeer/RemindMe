@@ -6,6 +6,8 @@ export type ReminderStatus = "active" | "snoozed" | "paused" | "disabled";
 
 export type PauseReason = "global" | "individual";
 
+export type ColorTheme = "graphite" | "forest" | "plum";
+
 export interface ReminderConfig {
   enabled: boolean;
   intervalMinutes: number;
@@ -20,6 +22,7 @@ export interface Settings {
   showNativeNotifications: boolean;
   showWindowOnReminder: boolean;
   soundEnabled: boolean;
+  colorTheme: ColorTheme;
   snoozeMinutes: number;
   bottleVolumeMl: number;
   startMinimized: boolean;

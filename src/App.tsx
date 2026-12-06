@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ReminderCard } from "./components/ReminderCard";
+import { ScrollRegion } from "./components/ScrollRegion";
 import { SettingsPanel } from "./components/SettingsPanel";
 import {
   CloseIcon,
@@ -15,6 +16,11 @@ import type { AppState, ReminderState } from "./types";
 export default function App() {
   const app = useAppState();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const colorTheme = app.state?.settings.colorTheme ?? "graphite";
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = colorTheme;
+  }, [colorTheme]);
 
   if (app.loading && !app.state) {
     return (
@@ -109,41 +115,43 @@ export default function App() {
         </div>
       )}
 
-      <section className="reminders" aria-label="Напоминания">
-        {state.reminders.map((reminder) => (
-          <ReminderCard
-            key={reminder.kind}
-            reminder={reminder}
-            remainingSeconds={app.remaining[reminder.kind]}
-            activityRemainingSeconds={app.activityRemaining[reminder.kind]}
-            snoozeMinutes={state.settings.snoozeMinutes}
-            busy={app.busy}
-            paused={paused}
-            onToggle={(enabled) => {
-              void app.toggleReminder(reminder.kind, enabled);
-            }}
-            onPauseToggle={() => {
-              void app.setReminderPaused(
-                reminder.kind,
-                reminder.status !== "paused"
-              );
-            }}
-            onReset={() => {
-              void app.resetTimer(reminder.kind);
-            }}
-            onSnooze={() => {
-              void app.snooze(reminder.kind, state.settings.snoozeMinutes);
-            }}
-            onCompleteActivity={() => {
-              void app.completeActivity(reminder.kind);
-            }}
-          />
-        ))}
-      </section>
+      <ScrollRegion className="content-scroll">
+        <section className="reminders" aria-label="Напоминания">
+          {state.reminders.map((reminder) => (
+            <ReminderCard
+              key={reminder.kind}
+              reminder={reminder}
+              remainingSeconds={app.remaining[reminder.kind]}
+              activityRemainingSeconds={app.activityRemaining[reminder.kind]}
+              snoozeMinutes={state.settings.snoozeMinutes}
+              busy={app.busy}
+              paused={paused}
+              onToggle={(enabled) => {
+                void app.toggleReminder(reminder.kind, enabled);
+              }}
+              onPauseToggle={() => {
+                void app.setReminderPaused(
+                  reminder.kind,
+                  reminder.status !== "paused"
+                );
+              }}
+              onReset={() => {
+                void app.resetTimer(reminder.kind);
+              }}
+              onSnooze={() => {
+                void app.snooze(reminder.kind, state.settings.snoozeMinutes);
+              }}
+              onCompleteActivity={() => {
+                void app.completeActivity(reminder.kind);
+              }}
+            />
+          ))}
+        </section>
 
-      <footer className="footer">
-        <span>Закрытие окна скрывает приложение в трей.</span>
-      </footer>
+        <footer className="footer">
+          <span>Закрытие окна скрывает приложение в трей.</span>
+        </footer>
+      </ScrollRegion>
 
       <p className="sr-only" aria-live="polite">
         {app.fired?.message ?? ""}

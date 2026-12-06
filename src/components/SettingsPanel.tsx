@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-import type { ReminderKind, Settings } from "../types";
+import type { ColorTheme, ReminderKind, Settings } from "../types";
 import { REMINDER_KINDS } from "../types";
 import {
   BottleIcon,
@@ -10,6 +10,7 @@ import {
   VolumeIcon,
   WaterIcon
 } from "./Icons";
+import { ScrollRegion } from "./ScrollRegion";
 
 interface SettingsPanelProps {
   settings: Settings;
@@ -58,6 +59,12 @@ const BOTTLE_OPTIONS = [
   { value: 2_000, label: "2 л" }
 ];
 
+const THEMES: Array<{ value: ColorTheme; label: string }> = [
+  { value: "graphite", label: "Графит" },
+  { value: "forest", label: "Хвоя" },
+  { value: "plum", label: "Слива" }
+];
+
 export function SettingsPanel({
   settings,
   busy,
@@ -79,6 +86,13 @@ export function SettingsPanel({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [busy, onClose, saving]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = draft.colorTheme;
+    return () => {
+      document.documentElement.dataset.theme = settings.colorTheme;
+    };
+  }, [draft.colorTheme, settings.colorTheme]);
 
   const disabled = busy || saving;
   const portion = waterPortionMl(draft.bottleVolumeMl);
@@ -127,6 +141,10 @@ export function SettingsPanel({
     value: boolean
   ) {
     setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function setColorTheme(colorTheme: ColorTheme) {
+    setDraft((current) => ({ ...current, colorTheme }));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -187,8 +205,34 @@ export function SettingsPanel({
           </button>
         </header>
 
-        <form className="settings-form" onSubmit={submit} noValidate>
-          <section className="settings-section">
+        <ScrollRegion className="settings-form">
+          <form
+            id="settings-preferences"
+            className="settings-form-inner"
+            onSubmit={submit}
+            noValidate
+          >
+            <div className="theme-picker">
+              <span className="theme-picker-label">Тема</span>
+              <div className="theme-options" role="radiogroup" aria-label="Цветовая тема">
+                {THEMES.map((theme) => (
+                  <button
+                    key={theme.value}
+                    type="button"
+                    className="theme-option"
+                    data-swatch={theme.value}
+                    aria-pressed={draft.colorTheme === theme.value}
+                    disabled={disabled}
+                    onClick={() => setColorTheme(theme.value)}
+                  >
+                    <span className="theme-swatch" aria-hidden="true" />
+                    <span>{theme.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <section className="settings-section">
             <h3>Напоминания</h3>
             <p className="section-hint">
               Интервалы и практики — общие ориентиры, а не персональная
@@ -436,25 +480,27 @@ export function SettingsPanel({
               {error}
             </div>
           )}
+          </form>
+        </ScrollRegion>
 
-          <footer className="settings-actions">
-            <button
-              type="button"
-              className="button button-ghost"
-              onClick={onClose}
-              disabled={disabled}
-            >
-              Отмена
-            </button>
-            <button
-              type="submit"
-              className="button button-primary"
-              disabled={disabled}
-            >
-              {saving ? "Сохраняем…" : "Сохранить"}
-            </button>
-          </footer>
-        </form>
+        <footer className="settings-actions">
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={onClose}
+            disabled={disabled}
+          >
+            Отмена
+          </button>
+          <button
+            type="submit"
+            form="settings-preferences"
+            className="button button-primary"
+            disabled={disabled}
+          >
+            {saving ? "Сохраняем…" : "Сохранить"}
+          </button>
+        </footer>
       </section>
     </div>
   );

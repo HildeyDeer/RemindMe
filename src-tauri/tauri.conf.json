@@ -26,8 +26,8 @@
         "alwaysOnTop": false,
         "decorations": true,
         "transparent": false,
-        "theme": "Light",
-        "backgroundColor": "#eceae4"
+        "theme": "Dark",
+        "backgroundColor": "#0f1110"
       }
     ],
     "security": {

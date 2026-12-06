@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import {
@@ -38,8 +38,17 @@ export function useAppState() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fired, setFired] = useState<ReminderFired | null>(null);
+  const revisionRef = useRef(0);
 
   const acceptState = useCallback((next: AppState) => {
+    // Несколько таймеров могут сработать одновременно. События из разных
+    // tokio-задач способны прийти не по порядку, поэтому старый снимок
+    // не должен перетирать более новый.
+    if (next.revision < revisionRef.current) {
+      return;
+    }
+
+    revisionRef.current = next.revision;
     setState(next);
     setRemaining(remainingFromState(next));
     setActivityRemaining(activityRemainingFromState(next));

@@ -13,6 +13,15 @@ pub const DEFAULT_BOTTLE_ML: u32 = 500;
 const STORE_FILE: &str = "remindme-settings.json";
 const SETTINGS_KEY: &str = "settings";
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ColorTheme {
+    #[default]
+    Graphite,
+    Forest,
+    Plum,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReminderConfig {
@@ -40,6 +49,7 @@ pub struct SettingsDto {
     pub show_native_notifications: bool,
     pub show_window_on_reminder: bool,
     pub sound_enabled: bool,
+    pub color_theme: ColorTheme,
     pub snooze_minutes: u32,
     pub bottle_volume_ml: u32,
     pub start_minimized: bool,
@@ -60,6 +70,7 @@ impl Default for SettingsDto {
             show_native_notifications: true,
             show_window_on_reminder: true,
             sound_enabled: true,
+            color_theme: ColorTheme::Graphite,
             snooze_minutes: 5,
             bottle_volume_ml: DEFAULT_BOTTLE_ML,
             start_minimized: false,
