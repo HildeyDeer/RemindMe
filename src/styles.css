@@ -457,20 +457,54 @@ p {
   align-items: center;
 }
 
-.kind-icon {
+.kind-icon-wrap {
+  position: relative;
   display: grid;
   flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+}
+
+.status-ring {
+  position: absolute;
+  inset: -4px;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  pointer-events: none;
+  transform: rotate(-90deg);
+  transition: opacity 220ms ease;
+}
+
+.status-ring-track {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+
+.status-ring-value {
+  fill: none;
+  stroke: var(--status-color, var(--status-active));
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition:
+    stroke 220ms ease,
+    stroke-dashoffset 300ms linear;
+}
+
+.kind-icon {
+  display: grid;
   width: 36px;
   height: 36px;
   place-items: center;
   border-radius: 9px;
   color: var(--kind);
   background: var(--kind-bg);
-  box-shadow: 0 0 0 1.5px var(--status-color, var(--status-active));
   transition:
     color 240ms ease,
-    background-color 240ms ease,
-    box-shadow 220ms ease;
+    background-color 240ms ease;
 }
 
 .kind-copy {
@@ -627,21 +661,6 @@ p {
   color: var(--ink);
   font-size: 11.5px;
   line-height: 1.5;
-}
-
-.activity-track {
-  height: 2px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--border);
-}
-
-.activity-track span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--kind);
-  transition: width 300ms linear;
 }
 
 .activity-complete {

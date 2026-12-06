@@ -71,13 +71,42 @@ export function ReminderCard({
         ? `До ${formatClock(reminder.nextDueAt)}`
         : "";
 
+  const ringRadius = 20;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const activityProgress =
+    activity && activityRemainingSeconds !== null
+      ? Math.max(
+          0,
+          Math.min(1, activityRemainingSeconds / activity.durationSeconds)
+        )
+      : 1;
+  const ringOffset = ringCircumference * (1 - activityProgress);
+
   return (
     <article
       className={`reminder-row kind-${reminder.kind} status-${reminder.status} ${active ? "" : "is-disabled"}`}
       aria-label={`${reminder.label}: ${STATUS_ARIA[reminder.status]}`}
     >
       <div className="reminder-head">
-        <span className="kind-icon">{kindIcon(reminder.kind)}</span>
+        <span className="kind-icon-wrap">
+          <svg className="status-ring" viewBox="0 0 44 44" aria-hidden="true">
+            <circle
+              className="status-ring-track"
+              cx="22"
+              cy="22"
+              r={ringRadius}
+            />
+            <circle
+              className="status-ring-value"
+              cx="22"
+              cy="22"
+              r={ringRadius}
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={ringOffset}
+            />
+          </svg>
+          <span className="kind-icon">{kindIcon(reminder.kind)}</span>
+        </span>
         <div className="kind-copy">
           <h2>{reminder.label}</h2>
           <p>
@@ -114,19 +143,6 @@ export function ReminderCard({
             <span className="activity-time">{formatRemaining(activityRemainingSeconds)}</span>
           </div>
           <p>{activity.instruction}</p>
-          <div className="activity-track" aria-hidden="true">
-            <span
-              style={{
-                width: `${Math.max(
-                  0,
-                  Math.min(
-                    100,
-                    ((activityRemainingSeconds ?? 0) / activity.durationSeconds) * 100
-                  )
-                )}%`
-              }}
-            />
-          </div>
           <button
             type="button"
             className="activity-complete"
