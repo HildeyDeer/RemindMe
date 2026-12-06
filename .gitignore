@@ -6,6 +6,9 @@ dist/
 dist-ssr/
 .vite/
 
+# Local release artifacts
+release/
+
 # Rust / Tauri build artifacts
 src-tauri/target/
 src-tauri/gen/
