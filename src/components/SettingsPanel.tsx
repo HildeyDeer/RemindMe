@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { ColorTheme, ReminderKind, Settings } from "../types";
 import { REMINDER_KINDS } from "../types";
@@ -17,6 +17,7 @@ interface SettingsPanelProps {
   busy: boolean;
   error: string | null;
   onClose: () => void;
+  onOpenTutorial: () => void;
   onSave: (settings: Settings) => Promise<boolean>;
 }
 
@@ -70,22 +71,35 @@ export function SettingsPanel({
   busy,
   error,
   onClose,
+  onOpenTutorial,
   onSave
 }: SettingsPanelProps) {
   const [draft, setDraft] = useState<Settings>(() => cloneSettings(settings));
   const [errors, setErrors] = useState<FormErrors>(EMPTY_ERRORS);
   const [saving, setSaving] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closedRef = useRef(false);
+  const closeTimer = useRef<number | null>(null);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !busy && !saving) {
-        onClose();
+      if (event.key === "Escape") {
+        beginClose();
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [busy, onClose, saving]);
+  }, [busy, saving]);
+
+  useEffect(
+    () => () => {
+      if (closeTimer.current !== null) {
+        window.clearTimeout(closeTimer.current);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = draft.colorTheme;
@@ -94,9 +108,26 @@ export function SettingsPanel({
     };
   }, [draft.colorTheme, settings.colorTheme]);
 
-  const disabled = busy || saving;
+  const disabled = busy || saving || closing;
   const portion = waterPortionMl(draft.bottleVolumeMl);
-  const portionPercent = Math.round((portion / draft.bottleVolumeMl) * 100);
+  const sips = waterSipCount(portion);
+  const sipsLabel = pluralize(sips, "глоток", "глотка", "глотков");
+
+  function beginClose(force = false, after?: () => void) {
+    if (closedRef.current || (!force && (busy || saving))) {
+      return;
+    }
+
+    closedRef.current = true;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      if (after) {
+        after();
+      } else {
+        onClose();
+      }
+    }, 180);
+  }
 
   function clearError(field: ErrorField) {
     setErrors((current) => ({ ...current, [field]: null }));
@@ -137,6 +168,7 @@ export function SettingsPanel({
       | "showNativeNotifications"
       | "showWindowOnReminder"
       | "soundEnabled"
+      | "showTutorialOnStart"
       | "startMinimized",
     value: boolean
   ) {
@@ -160,45 +192,44 @@ export function SettingsPanel({
     }
 
     setSaving(true);
+    let saved = false;
     try {
       // pausedAll мог измениться из трея, пока панель была открыта.
-      const ok = await onSave({
+      saved = await onSave({
         ...draft,
         pausedAll: settings.pausedAll
       });
-      if (ok) {
-        onClose();
-      }
     } finally {
       setSaving(false);
+    }
+
+    if (saved) {
+      beginClose(true);
     }
   }
 
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop ${closing ? "is-closing" : ""}`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !disabled) {
-          onClose();
+        if (event.target === event.currentTarget) {
+          beginClose();
         }
       }}
     >
       <section
-        className="settings-panel"
+        className={`settings-panel ${closing ? "is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
       >
         <header className="settings-header">
-          <div>
-            <p className="eyebrow">Настройки</p>
-            <h2 id="settings-title">Ритм дня</h2>
-          </div>
+          <h2 id="settings-title">Настройки</h2>
           <button
             type="button"
             className="icon-action"
-            onClick={onClose}
-            disabled={disabled}
+            onClick={() => beginClose()}
+            disabled={busy || saving}
             aria-label="Закрыть настройки"
           >
             <CloseIcon size={18} />
@@ -287,32 +318,31 @@ export function SettingsPanel({
                 </div>
 
                 {kind === "water" && (
-                  <div className="interval-row bottle-row">
-                    <label htmlFor="bottle-volume">
-                      <BottleIcon size={15} />
-                      Бутылка
-                    </label>
-                    <select
-                      id="bottle-volume"
-                      value={draft.bottleVolumeMl}
-                      disabled={disabled}
-                      onChange={(event) =>
-                        setBottleVolume(Number(event.currentTarget.value))
-                      }
-                    >
-                      {BOTTLE_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="bottle-settings">
+                    <div className="bottle-settings-head">
+                      <label htmlFor="bottle-volume">
+                        <BottleIcon size={15} />
+                        Бутылка
+                      </label>
+                      <select
+                        id="bottle-volume"
+                        value={draft.bottleVolumeMl}
+                        disabled={disabled}
+                        onChange={(event) =>
+                          setBottleVolume(Number(event.currentTarget.value))
+                        }
+                      >
+                        {BOTTLE_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <p className="bottle-hint">
+                      Порция: {portion} мл · примерно {sips} {sipsLabel}
+                    </p>
                   </div>
-                )}
-
-                {kind === "water" && (
-                  <p className="portion-note">
-                    Порция: {portion} мл · примерно {portionPercent}% бутылки
-                  </p>
                 )}
 
                 {errors[kind] && (
@@ -440,6 +470,49 @@ export function SettingsPanel({
               </span>
             </label>
 
+            <label className="setting-row">
+              <span>
+                <strong>Обучение при запуске</strong>
+                <small>Показывать короткий тур после старта приложения</small>
+              </span>
+              <span className="switch">
+                <input
+                  type="checkbox"
+                  checked={draft.showTutorialOnStart}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    setBoolean(
+                      "showTutorialOnStart",
+                      event.currentTarget.checked
+                    )
+                  }
+                />
+                <span className="switch-track" aria-hidden="true">
+                  <span className="switch-thumb" />
+                </span>
+              </span>
+            </label>
+
+            <div className="setting-row setting-action-row">
+              <span>
+                <strong>Обучение</strong>
+                <small>Посмотреть подсказки ещё раз</small>
+              </span>
+              <button
+                type="button"
+                className="button button-ghost"
+                disabled={disabled}
+                onClick={() =>
+                  beginClose(true, () => {
+                    onClose();
+                    onOpenTutorial();
+                  })
+                }
+              >
+                Открыть
+              </button>
+            </div>
+
             <div className="snooze-row">
               <label htmlFor="snooze-minutes">
                 <strong>Отложить по умолчанию</strong>
@@ -487,7 +560,7 @@ export function SettingsPanel({
           <button
             type="button"
             className="button button-ghost"
-            onClick={onClose}
+            onClick={() => beginClose()}
             disabled={disabled}
           >
             Отмена
@@ -544,6 +617,25 @@ function replaceReminder(
 function waterPortionMl(bottleVolumeMl: number): number {
   const raw = Math.round((bottleVolumeMl * 2) / 5 / 25) * 25;
   return Math.min(250, Math.max(150, raw));
+}
+
+function waterSipCount(portionMl: number): number {
+  return Math.max(1, Math.round(portionMl / 25));
+}
+
+function pluralize(
+  count: number,
+  one: string,
+  few: string,
+  many: string
+): string {
+  if (count % 10 === 1 && count % 100 !== 11) {
+    return one;
+  }
+  if ([2, 3, 4].includes(count % 10) && !(count % 100 >= 12 && count % 100 <= 14)) {
+    return few;
+  }
+  return many;
 }
 
 function validate(settings: Settings): FormErrors {

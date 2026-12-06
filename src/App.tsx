@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ReminderCard } from "./components/ReminderCard";
 import { ScrollRegion } from "./components/ScrollRegion";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { Tutorial } from "./components/Tutorial";
 import {
   CloseIcon,
   PauseIcon,
@@ -16,11 +17,24 @@ import type { AppState, ReminderState } from "./types";
 export default function App() {
   const app = useAppState();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const tutorialInitialized = useRef(false);
   const colorTheme = app.state?.settings.colorTheme ?? "graphite";
 
   useEffect(() => {
     document.documentElement.dataset.theme = colorTheme;
   }, [colorTheme]);
+
+  useEffect(() => {
+    if (!app.state || tutorialInitialized.current) {
+      return;
+    }
+
+    tutorialInitialized.current = true;
+    if (app.state.settings.showTutorialOnStart) {
+      setTutorialOpen(true);
+    }
+  }, [app.state]);
 
   if (app.loading && !app.state) {
     return (
@@ -163,7 +177,20 @@ export default function App() {
           busy={app.busy}
           error={app.error}
           onClose={() => setSettingsOpen(false)}
+          onOpenTutorial={() => setTutorialOpen(true)}
           onSave={app.saveSettings}
+        />
+      )}
+
+      {tutorialOpen && (
+        <Tutorial
+          onClose={() => setTutorialOpen(false)}
+          onDisable={() => {
+            void app.saveSettings({
+              ...state.settings,
+              showTutorialOnStart: false
+            });
+          }}
         />
       )}
     </main>

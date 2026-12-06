@@ -30,11 +30,11 @@ const HINTS: Record<ReminderState["kind"], string> = {
   eyes: "Двадцать секунд вдаль"
 };
 
-const STATUS_LABEL: Record<ReminderState["status"], string> = {
-  active: "Активно",
-  snoozed: "Отложено",
-  paused: "Пауза",
-  disabled: "Выключено"
+const STATUS_ARIA: Record<ReminderState["status"], string> = {
+  active: "активен",
+  snoozed: "отложен",
+  paused: "на паузе",
+  disabled: "выключен"
 };
 
 export function ReminderCard({
@@ -63,19 +63,19 @@ export function ReminderCard({
     busy || !active || reminder.status === "paused" || globallyPaused;
 
   const displaySeconds = activity ? activityRemainingSeconds : remainingSeconds;
-  const statusLabel = activity ? "Сейчас" : STATUS_LABEL[reminder.status];
   const timingLabel = activity
     ? "Практика идёт"
-    : reminder.status === "paused"
-      ? "Таймер сохранён"
-      : reminder.status === "snoozed" && reminder.snoozedUntil
-        ? `До ${formatClock(reminder.snoozedUntil)}`
-        : reminder.status === "active" && reminder.nextDueAt
-          ? `До ${formatClock(reminder.nextDueAt)}`
-          : "Нет расписания";
+    : reminder.status === "snoozed" && reminder.snoozedUntil
+      ? `До ${formatClock(reminder.snoozedUntil)}`
+      : reminder.status === "active" && reminder.nextDueAt
+        ? `До ${formatClock(reminder.nextDueAt)}`
+        : "";
 
   return (
-    <article className={`reminder-row kind-${reminder.kind}`}>
+    <article
+      className={`reminder-row kind-${reminder.kind} status-${reminder.status} ${active ? "" : "is-disabled"}`}
+      aria-label={`${reminder.label}: ${STATUS_ARIA[reminder.status]}`}
+    >
       <div className="reminder-head">
         <span className="kind-icon">{kindIcon(reminder.kind)}</span>
         <div className="kind-copy">
@@ -103,12 +103,8 @@ export function ReminderCard({
           <span className="timer-value">
             {active ? formatRemaining(displaySeconds) : "—"}
           </span>
-          <span className="timer-caption">{timingLabel}</span>
+          {timingLabel && <span className="timer-caption">{timingLabel}</span>}
         </div>
-        <span className={`status status-${reminder.status}`}>
-          <span className="status-dot" aria-hidden="true" />
-          {statusLabel}
-        </span>
       </div>
 
       {activity && (

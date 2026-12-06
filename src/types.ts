@@ -23,6 +23,7 @@ export interface Settings {
   showWindowOnReminder: boolean;
   soundEnabled: boolean;
   colorTheme: ColorTheme;
+  showTutorialOnStart: boolean;
   snoozeMinutes: number;
   bottleVolumeMl: number;
   startMinimized: boolean;

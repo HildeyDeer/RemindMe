@@ -1,4 +1,6 @@
-use tauri::{AppHandle, Manager};
+use std::path::PathBuf;
+
+use tauri::{path::BaseDirectory, AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::state::ReminderKind;
@@ -16,6 +18,9 @@ pub fn send_native(
         .title(format!("RemindMe · {}", kind.title_ru()))
         .body(message);
 
+    if let Some(icon) = notification_icon(app) {
+        builder = builder.icon(icon.to_string_lossy().to_string());
+    }
     if sound_enabled {
         builder = builder.sound(notification_sound_name());
     }
@@ -27,6 +32,21 @@ pub fn send_native(
             false
         }
     }
+}
+
+fn notification_icon(app: &AppHandle) -> Option<PathBuf> {
+    let packaged = app
+        .path()
+        .resolve("icons/128x128.png", BaseDirectory::Resource)
+        .ok()
+        .filter(|path| path.exists());
+    if packaged.is_some() {
+        return packaged;
+    }
+
+    // Tauri dev не всегда успевает скопировать resources в целевую папку.
+    let dev_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons/128x128.png");
+    dev_path.exists().then_some(dev_path)
 }
 
 fn notification_sound_name() -> &'static str {

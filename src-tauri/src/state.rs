@@ -21,6 +21,8 @@ pub const EYES_ACTIVITY_SECONDS: u32 = 20;
 /// Берём около 40% бутылки, но не выходим за эти пределы.
 pub const MIN_WATER_PORTION_ML: u32 = 150;
 pub const MAX_WATER_PORTION_ML: u32 = 250;
+/// Ориентировочный объём одного спокойного глотка.
+pub const WATER_SIP_ML: u32 = 25;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -815,12 +817,11 @@ pub fn activity_instruction(kind: ReminderKind, settings: &SettingsDto) -> Strin
         ReminderKind::Water => {
             let bottle_volume_ml = settings.bottle_volume_ml.max(1);
             let portion = water_portion_ml(bottle_volume_ml);
-            let percent = ((portion * 100 + bottle_volume_ml / 2) / bottle_volume_ml).min(100);
             format!(
-                "Выпейте {} мл — примерно {}% бутылки {}. Пейте небольшими глотками.",
+                "Выпейте {} мл из бутылки {} — примерно {}. Пейте небольшими глотками.",
                 portion,
-                percent,
-                format_bottle_liters(bottle_volume_ml)
+                format_bottle_liters(bottle_volume_ml),
+                water_sip_label(portion)
             )
         }
         ReminderKind::Stretch => {
@@ -836,6 +837,22 @@ pub fn water_portion_ml(bottle_volume_ml: u32) -> u32 {
     let raw = bottle_volume_ml.saturating_mul(2) / 5;
     let rounded = ((raw + 12) / 25) * 25;
     rounded.clamp(MIN_WATER_PORTION_ML, MAX_WATER_PORTION_ML)
+}
+
+pub fn water_sip_count(portion_ml: u32) -> u32 {
+    ((portion_ml + WATER_SIP_ML / 2) / WATER_SIP_ML).max(1)
+}
+
+fn water_sip_label(portion_ml: u32) -> String {
+    let count = water_sip_count(portion_ml);
+    let word = if count % 10 == 1 && count % 100 != 11 {
+        "глоток"
+    } else if (2..=4).contains(&(count % 10)) && !(12..=14).contains(&(count % 100)) {
+        "глотка"
+    } else {
+        "глотков"
+    };
+    format!("{count} {word}")
 }
 
 fn format_bottle_liters(milliliters: u32) -> String {
@@ -1152,6 +1169,9 @@ mod tests {
         assert_eq!(water_portion_ml(500), 200);
         assert_eq!(water_portion_ml(750), 250);
         assert_eq!(water_portion_ml(1_000), 250);
+        assert_eq!(water_sip_count(150), 6);
+        assert_eq!(water_sip_count(200), 8);
+        assert_eq!(water_sip_count(250), 10);
 
         let settings = SettingsDto {
             bottle_volume_ml: 1_000,
@@ -1163,7 +1183,7 @@ mod tests {
 
         let activity = water_state(&state, due).activity.unwrap();
         assert!(activity.instruction.contains("250 мл"));
-        assert!(activity.instruction.contains("25%"));
+        assert!(activity.instruction.contains("10 глотков"));
     }
 
     #[test]
