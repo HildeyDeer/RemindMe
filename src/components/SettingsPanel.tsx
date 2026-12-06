@@ -2,6 +2,14 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import type { ReminderKind, Settings } from "../types";
 import { REMINDER_KINDS } from "../types";
+import {
+  BottleIcon,
+  CloseIcon,
+  EyeIcon,
+  StretchIcon,
+  VolumeIcon,
+  WaterIcon
+} from "./Icons";
 
 interface SettingsPanelProps {
   settings: Settings;
@@ -11,32 +19,44 @@ interface SettingsPanelProps {
   onSave: (settings: Settings) => Promise<boolean>;
 }
 
-type ErrorField = ReminderKind | "snoozeMinutes";
+type ErrorField = ReminderKind | "snoozeMinutes" | "bottleVolumeMl";
 type FormErrors = Record<ErrorField, string | null>;
 
 const EMPTY_ERRORS: FormErrors = {
   water: null,
   stretch: null,
   eyes: null,
-  snoozeMinutes: null
+  snoozeMinutes: null,
+  bottleVolumeMl: null
 };
 
 const MIN_INTERVAL = 1;
 const MAX_INTERVAL = 1_440;
 const MIN_SNOOZE = 1;
 const MAX_SNOOZE = 1_440;
+const MIN_BOTTLE = 250;
+const MAX_BOTTLE = 2_000;
 
 const REMINDER_NAMES: Record<ReminderKind, string> = {
   water: "Вода",
   stretch: "Разминка",
-  eyes: "Отдых глаз"
+  eyes: "Глаза"
 };
 
 const REMINDER_HINTS: Record<ReminderKind, string> = {
-  water: "Напоминание выпить стакан воды",
-  stretch: "Встать и немного размяться",
-  eyes: "Посмотреть вдаль и дать глазам отдых"
+  water: "200 мл каждый час в течение рабочего дня",
+  stretch: "2 минуты движения каждые 45 минут",
+  eyes: "20 секунд вдаль каждые 20 минут"
 };
+
+const BOTTLE_OPTIONS = [
+  { value: 350, label: "0,35 л" },
+  { value: 500, label: "0,5 л" },
+  { value: 750, label: "0,75 л" },
+  { value: 1_000, label: "1 л" },
+  { value: 1_500, label: "1,5 л" },
+  { value: 2_000, label: "2 л" }
+];
 
 export function SettingsPanel({
   settings,
@@ -61,6 +81,8 @@ export function SettingsPanel({
   }, [busy, onClose, saving]);
 
   const disabled = busy || saving;
+  const portion = waterPortionMl(draft.bottleVolumeMl);
+  const portionPercent = Math.round((portion / draft.bottleVolumeMl) * 100);
 
   function clearError(field: ErrorField) {
     setErrors((current) => ({ ...current, [field]: null }));
@@ -90,11 +112,17 @@ export function SettingsPanel({
     setDraft((current) => ({ ...current, snoozeMinutes }));
   }
 
+  function setBottleVolume(bottleVolumeMl: number) {
+    clearError("bottleVolumeMl");
+    setDraft((current) => ({ ...current, bottleVolumeMl }));
+  }
+
   function setBoolean(
     key:
       | "alwaysOnTop"
       | "showNativeNotifications"
       | "showWindowOnReminder"
+      | "soundEnabled"
       | "startMinimized",
     value: boolean
   ) {
@@ -145,17 +173,17 @@ export function SettingsPanel({
       >
         <header className="settings-header">
           <div>
-            <p className="eyebrow">Параметры</p>
-            <h2 id="settings-title">Настройки RemindMe</h2>
+            <p className="eyebrow">Настройки</p>
+            <h2 id="settings-title">Ритм дня</h2>
           </div>
           <button
             type="button"
-            className="icon-button"
+            className="icon-action"
             onClick={onClose}
             disabled={disabled}
             aria-label="Закрыть настройки"
           >
-            ×
+            <CloseIcon size={18} />
           </button>
         </header>
 
@@ -163,12 +191,14 @@ export function SettingsPanel({
           <section className="settings-section">
             <h3>Напоминания</h3>
             <p className="section-hint">
-              Интервал — от {MIN_INTERVAL} до {MAX_INTERVAL} минут.
+              Интервалы и практики — общие ориентиры, а не персональная
+              медицинская рекомендация.
             </p>
 
             {REMINDER_KINDS.map((kind) => (
               <div className="setting-reminder" key={kind}>
                 <div className="setting-reminder-head">
+                  <span className="settings-kind-icon">{kindIcon(kind)}</span>
                   <label className="setting-switch-label">
                     <span>{REMINDER_NAMES[kind]}</span>
                     <small>{REMINDER_HINTS[kind]}</small>
@@ -211,9 +241,44 @@ export function SettingsPanel({
                     <span>мин</span>
                   </div>
                 </div>
+
+                {kind === "water" && (
+                  <div className="interval-row bottle-row">
+                    <label htmlFor="bottle-volume">
+                      <BottleIcon size={15} />
+                      Бутылка
+                    </label>
+                    <select
+                      id="bottle-volume"
+                      value={draft.bottleVolumeMl}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        setBottleVolume(Number(event.currentTarget.value))
+                      }
+                    >
+                      {BOTTLE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {kind === "water" && (
+                  <p className="portion-note">
+                    Порция: {portion} мл · примерно {portionPercent}% бутылки
+                  </p>
+                )}
+
                 {errors[kind] && (
                   <p className="field-error" role="alert">
                     {errors[kind]}
+                  </p>
+                )}
+                {kind === "water" && errors.bottleVolumeMl && (
+                  <p className="field-error" role="alert">
+                    {errors.bottleVolumeMl}
                   </p>
                 )}
               </div>
@@ -226,7 +291,7 @@ export function SettingsPanel({
             <label className="setting-row">
               <span>
                 <strong>Окно поверх других</strong>
-                <small>Always-on-top для быстрого доступа</small>
+                <small>Оставлять RemindMe поверх остальных окон</small>
               </span>
               <span className="switch">
                 <input
@@ -268,8 +333,30 @@ export function SettingsPanel({
 
             <label className="setting-row">
               <span>
-                <strong>Показывать окно при напоминании</strong>
-                <small>Поднять приложение и подсветить карточку</small>
+                <strong>
+                  <VolumeIcon size={15} /> Звук
+                </strong>
+                <small>Короткий сигнал вместе с напоминанием</small>
+              </span>
+              <span className="switch">
+                <input
+                  type="checkbox"
+                  checked={draft.soundEnabled}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    setBoolean("soundEnabled", event.currentTarget.checked)
+                  }
+                />
+                <span className="switch-track" aria-hidden="true">
+                  <span className="switch-thumb" />
+                </span>
+              </span>
+            </label>
+
+            <label className="setting-row">
+              <span>
+                <strong>Показывать окно</strong>
+                <small>Поднимать RemindMe при срабатывании</small>
               </span>
               <span className="switch">
                 <input
@@ -291,8 +378,8 @@ export function SettingsPanel({
 
             <label className="setting-row">
               <span>
-                <strong>Запускать свёрнутым в трей</strong>
-                <small>Применится при следующем запуске приложения</small>
+                <strong>Запускать свёрнутым</strong>
+                <small>Применится при следующем запуске</small>
               </span>
               <span className="switch">
                 <input
@@ -338,6 +425,12 @@ export function SettingsPanel({
             )}
           </section>
 
+          <p className="settings-footnote">
+            Основа рекомендаций: правило 20–20–20 для глаз, регулярные
+            микроперерывы для движения и ориентир 200 мл воды за один подход.
+            Учитывайте своё состояние, нагрузку и рекомендации врача.
+          </p>
+
           {error && (
             <div className="settings-error" role="alert">
               {error}
@@ -367,6 +460,17 @@ export function SettingsPanel({
   );
 }
 
+function kindIcon(kind: ReminderKind) {
+  switch (kind) {
+    case "water":
+      return <WaterIcon size={17} />;
+    case "stretch":
+      return <StretchIcon size={17} />;
+    case "eyes":
+      return <EyeIcon size={17} />;
+  }
+}
+
 function cloneSettings(settings: Settings): Settings {
   return {
     ...settings,
@@ -391,6 +495,11 @@ function replaceReminder(
   }
 }
 
+function waterPortionMl(bottleVolumeMl: number): number {
+  const raw = Math.round((bottleVolumeMl * 2) / 5 / 25) * 25;
+  return Math.min(250, Math.max(150, raw));
+}
+
 function validate(settings: Settings): FormErrors {
   const next: FormErrors = { ...EMPTY_ERRORS };
 
@@ -411,6 +520,14 @@ function validate(settings: Settings): FormErrors {
     settings.snoozeMinutes > MAX_SNOOZE
   ) {
     next.snoozeMinutes = `Укажите целое число от ${MIN_SNOOZE} до ${MAX_SNOOZE}`;
+  }
+
+  if (
+    !Number.isInteger(settings.bottleVolumeMl) ||
+    settings.bottleVolumeMl < MIN_BOTTLE ||
+    settings.bottleVolumeMl > MAX_BOTTLE
+  ) {
+    next.bottleVolumeMl = `Объём должен быть от ${MIN_BOTTLE} до ${MAX_BOTTLE} мл`;
   }
 
   return next;

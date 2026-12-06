@@ -1,93 +1,90 @@
 import type { ReminderState } from "../types";
+import {
+  CheckIcon,
+  ClockIcon,
+  EyeIcon,
+  PauseIcon,
+  PlayIcon,
+  ResetIcon,
+  StretchIcon,
+  WaterIcon
+} from "./Icons";
 
 interface ReminderCardProps {
   reminder: ReminderState;
   remainingSeconds: number | null;
+  activityRemainingSeconds: number | null;
   snoozeMinutes: number;
   busy: boolean;
   paused: boolean;
-  highlighted: boolean;
   onToggle: (enabled: boolean) => void;
+  onPauseToggle: () => void;
   onReset: () => void;
   onSnooze: () => void;
+  onCompleteActivity: () => void;
 }
 
-const META: Record<
-  ReminderState["kind"],
-  { icon: string; hint: string }
-> = {
-  water: {
-    icon: "💧",
-    hint: "Небольшой перерыв на стакан воды"
-  },
-  stretch: {
-    icon: "🧘",
-    hint: "Встаньте, разомните шею и плечи"
-  },
-  eyes: {
-    icon: "👀",
-    hint: "Правило 20–20–20: взгляд вдаль на 20 секунд"
-  }
+const HINTS: Record<ReminderState["kind"], string> = {
+  water: "Порция воды и короткая пауза",
+  stretch: "Две минуты движения",
+  eyes: "Двадцать секунд вдаль"
 };
 
 const STATUS_LABEL: Record<ReminderState["status"], string> = {
   active: "Активно",
   snoozed: "Отложено",
-  paused: "На паузе",
+  paused: "Пауза",
   disabled: "Выключено"
 };
 
 export function ReminderCard({
   reminder,
   remainingSeconds,
+  activityRemainingSeconds,
   snoozeMinutes,
   busy,
   paused,
-  highlighted,
   onToggle,
+  onPauseToggle,
   onReset,
-  onSnooze
+  onSnooze,
+  onCompleteActivity
 }: ReminderCardProps) {
-  const meta = META[reminder.kind];
-  const isActive = reminder.status !== "disabled";
-  const classes = [
-    "reminder-card",
-    `kind-${reminder.kind}`,
-    `status-${reminder.status}`,
-    highlighted ? "is-highlighted" : ""
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const activity =
+    reminder.activity && activityRemainingSeconds !== null && activityRemainingSeconds > 0
+      ? reminder.activity
+      : null;
+  const active = reminder.enabled;
+  const globallyPaused = paused;
+  const individuallyPaused =
+    reminder.status === "paused" && reminder.pauseReason === "individual";
+  const canPause = active && !globallyPaused;
+  const snoozeDisabled =
+    busy || !active || reminder.status === "paused" || globallyPaused;
 
-  let timingLabel = "Напоминание выключено";
-  if (reminder.status === "paused") {
-    timingLabel = "Таймер заморожен на паузе";
-  } else if (reminder.status === "snoozed" && reminder.snoozedUntil) {
-    timingLabel = `Отложено до ${formatClock(reminder.snoozedUntil)}`;
-  } else if (reminder.status === "active" && reminder.nextDueAt) {
-    timingLabel = `Следующее в ${formatClock(reminder.nextDueAt)}`;
-  }
+  const displaySeconds = activity ? activityRemainingSeconds : remainingSeconds;
+  const statusLabel = activity ? "Сейчас" : STATUS_LABEL[reminder.status];
+  const timingLabel = activity
+    ? "Практика идёт"
+    : reminder.status === "paused"
+      ? "Таймер сохранён"
+      : reminder.status === "snoozed" && reminder.snoozedUntil
+        ? `До ${formatClock(reminder.snoozedUntil)}`
+        : reminder.status === "active" && reminder.nextDueAt
+          ? `До ${formatClock(reminder.nextDueAt)}`
+          : "Нет расписания";
 
   return (
-    <article
-      className={classes}
-      aria-label={`${reminder.label}: ${STATUS_LABEL[reminder.status]}`}
-    >
-      <div className="card-topline">
-        <div className="card-identity">
-          <span className="card-icon" aria-hidden="true">
-            {meta.icon}
-          </span>
-          <div>
-            <h2>{reminder.label}</h2>
-            <p>{meta.hint}</p>
-          </div>
+    <article className={`reminder-row kind-${reminder.kind}`}>
+      <div className="reminder-head">
+        <span className="kind-icon">{kindIcon(reminder.kind)}</span>
+        <div className="kind-copy">
+          <h2>{reminder.label}</h2>
+          <p>
+            {HINTS[reminder.kind]} · каждые {reminder.intervalMinutes} мин
+          </p>
         </div>
-
-        <label
-          className="switch"
-          title={reminder.enabled ? "Выключить" : "Включить"}
-        >
+        <label className="switch" title={reminder.enabled ? "Выключить" : "Включить"}>
           <input
             type="checkbox"
             checked={reminder.enabled}
@@ -101,58 +98,101 @@ export function ReminderCard({
         </label>
       </div>
 
-      <div className="card-timing">
-        <div>
-          <span className="timing-caption">
-            {reminder.status === "snoozed"
-              ? "Повторный сигнал через"
-              : "До напоминания"}
+      <div className={`reminder-main ${activity ? "is-active" : ""}`}>
+        <div className="timer">
+          <span className="timer-value">
+            {active ? formatRemaining(displaySeconds) : "—"}
           </span>
-          <strong className="timing-value">
-            {isActive ? formatRemaining(remainingSeconds) : "—"}
-          </strong>
+          <span className="timer-caption">{timingLabel}</span>
         </div>
-        <span className={`status-chip status-${reminder.status}`}>
-          {STATUS_LABEL[reminder.status]}
+        <span className={`status status-${reminder.status}`}>
+          <span className="status-dot" aria-hidden="true" />
+          {statusLabel}
         </span>
       </div>
 
-      <div className="card-meta">
-        <span>{timingLabel}</span>
-        <span>каждые {reminder.intervalMinutes} мин</span>
-      </div>
-
-      {reminder.lastFiredAt !== null && (
-        <div className="last-fired">
-          Последний сигнал: {formatClock(reminder.lastFiredAt)}
+      {activity && (
+        <div className="activity">
+          <div className="activity-topline">
+            <span className="activity-label">Практика</span>
+            <span className="activity-time">{formatRemaining(activityRemainingSeconds)}</span>
+          </div>
+          <p>{activity.instruction}</p>
+          <div className="activity-track" aria-hidden="true">
+            <span
+              style={{
+                width: `${Math.max(
+                  0,
+                  Math.min(
+                    100,
+                    ((activityRemainingSeconds ?? 0) / activity.durationSeconds) * 100
+                  )
+                )}%`
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            className="activity-complete"
+            disabled={busy}
+            onClick={onCompleteActivity}
+          >
+            <CheckIcon size={15} />
+            Готово
+          </button>
         </div>
       )}
 
-      <div className="card-actions">
+      <div className="reminder-actions">
         <button
           type="button"
-          className="button button-ghost"
-          disabled={busy || !reminder.enabled}
-          onClick={onReset}
+          className="icon-action"
+          disabled={busy || !canPause}
+          onClick={onPauseToggle}
+          title={
+            individuallyPaused
+              ? "Продолжить таймер"
+              : globallyPaused
+                ? "Сначала снимите общую паузу"
+                : "Поставить на паузу, сохранив время"
+          }
+          aria-label={individuallyPaused ? "Продолжить таймер" : "Поставить на паузу"}
         >
-          Сбросить
+          {individuallyPaused ? <PlayIcon size={16} /> : <PauseIcon size={16} />}
         </button>
         <button
           type="button"
-          className="button button-soft"
-          disabled={busy || !reminder.enabled || paused}
-          onClick={onSnooze}
-          title={
-            paused
-              ? "Сначала снимите глобальную паузу"
-              : `Отложить на ${snoozeMinutes} мин`
-          }
+          className="icon-action"
+          disabled={busy || !active}
+          onClick={onReset}
+          title="Сбросить таймер"
+          aria-label="Сбросить таймер"
         >
+          <ResetIcon size={16} />
+        </button>
+        <button
+          type="button"
+          className="snooze-action"
+          disabled={snoozeDisabled}
+          onClick={onSnooze}
+        >
+          <ClockIcon size={15} />
           Отложить {snoozeMinutes} мин
         </button>
       </div>
     </article>
   );
+}
+
+function kindIcon(kind: ReminderState["kind"]) {
+  switch (kind) {
+    case "water":
+      return <WaterIcon size={19} />;
+    case "stretch":
+      return <StretchIcon size={19} />;
+    case "eyes":
+      return <EyeIcon size={19} />;
+  }
 }
 
 function formatRemaining(seconds: number | null): string {

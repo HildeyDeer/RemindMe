@@ -6,6 +6,9 @@ pub const MIN_INTERVAL_MINUTES: u32 = 1;
 pub const MAX_INTERVAL_MINUTES: u32 = 1_440;
 pub const MIN_SNOOZE_MINUTES: u32 = 1;
 pub const MAX_SNOOZE_MINUTES: u32 = 1_440;
+pub const MIN_BOTTLE_ML: u32 = 250;
+pub const MAX_BOTTLE_ML: u32 = 2_000;
+pub const DEFAULT_BOTTLE_ML: u32 = 500;
 
 const STORE_FILE: &str = "remindme-settings.json";
 const SETTINGS_KEY: &str = "settings";
@@ -27,7 +30,7 @@ impl ReminderConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct SettingsDto {
     pub water: ReminderConfig,
     pub stretch: ReminderConfig,
@@ -36,23 +39,29 @@ pub struct SettingsDto {
     pub always_on_top: bool,
     pub show_native_notifications: bool,
     pub show_window_on_reminder: bool,
+    pub sound_enabled: bool,
     pub snooze_minutes: u32,
+    pub bottle_volume_ml: u32,
     pub start_minimized: bool,
 }
 
 impl Default for SettingsDto {
     fn default() -> Self {
         Self {
-            // Разумные стартовые значения: вода раз в 45 минут,
-            // разминка раз в 30 минут, отдых глаз выключен.
-            water: ReminderConfig::new(true, 45),
-            stretch: ReminderConfig::new(true, 30),
+            // Ориентиры из общих рекомендаций:
+            // вода — 200 мл каждый час в течение рабочего дня;
+            // разминка — короткий перерыв каждые 45 минут;
+            // глаза — правило 20–20–20.
+            water: ReminderConfig::new(true, 60),
+            stretch: ReminderConfig::new(true, 45),
             eyes: ReminderConfig::new(false, 20),
             paused_all: false,
             always_on_top: false,
             show_native_notifications: true,
             show_window_on_reminder: true,
+            sound_enabled: true,
             snooze_minutes: 5,
+            bottle_volume_ml: DEFAULT_BOTTLE_ML,
             start_minimized: false,
         }
     }
@@ -77,6 +86,12 @@ impl SettingsDto {
             return Err(format!(
                 "Отложение: значение должно быть от {MIN_SNOOZE_MINUTES} до \
                  {MAX_SNOOZE_MINUTES} минут"
+            ));
+        }
+
+        if !(MIN_BOTTLE_ML..=MAX_BOTTLE_ML).contains(&self.bottle_volume_ml) {
+            return Err(format!(
+                "Объём бутылки должен быть от {MIN_BOTTLE_ML} до {MAX_BOTTLE_ML} мл"
             ));
         }
 

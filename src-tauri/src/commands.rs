@@ -35,6 +35,23 @@ pub fn resume_all(core: State<'_, Arc<AppCore>>) -> Result<AppStateDto, String> 
 }
 
 #[tauri::command]
+pub fn set_reminder_paused(
+    kind: ReminderKind,
+    paused: bool,
+    core: State<'_, Arc<AppCore>>,
+) -> Result<AppStateDto, String> {
+    core_arc(&core).set_reminder_paused(kind, paused)
+}
+
+#[tauri::command]
+pub fn complete_activity(
+    kind: ReminderKind,
+    core: State<'_, Arc<AppCore>>,
+) -> Result<AppStateDto, String> {
+    core_arc(&core).complete_activity(kind)
+}
+
+#[tauri::command]
 pub fn snooze(
     kind: ReminderKind,
     minutes: Option<u32>,

@@ -26,6 +26,17 @@ export function resumeAll(): Promise<AppState> {
   return invoke<AppState>("resume_all");
 }
 
+export function setReminderPaused(
+  kind: ReminderKind,
+  paused: boolean
+): Promise<AppState> {
+  return invoke<AppState>("set_reminder_paused", { kind, paused });
+}
+
+export function completeActivity(kind: ReminderKind): Promise<AppState> {
+  return invoke<AppState>("complete_activity", { kind });
+}
+
 export function snooze(
   kind: ReminderKind,
   minutes?: number

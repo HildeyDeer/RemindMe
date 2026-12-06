@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import {
+  completeActivity as completeActivityCommand,
   getState,
   pauseAll as pauseAllCommand,
   resetTimer as resetTimerCommand,
   resumeAll as resumeAllCommand,
+  setReminderPaused as setReminderPausedCommand,
   snooze as snoozeCommand,
   toErrorMessage,
   toggleReminder as toggleReminderCommand,
@@ -30,6 +32,8 @@ export function useAppState() {
   const [state, setState] = useState<AppState | null>(null);
   const [remaining, setRemaining] =
     useState<RemainingSeconds>(EMPTY_REMAINING);
+  const [activityRemaining, setActivityRemaining] =
+    useState<RemainingSeconds>(EMPTY_REMAINING);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +42,7 @@ export function useAppState() {
   const acceptState = useCallback((next: AppState) => {
     setState(next);
     setRemaining(remainingFromState(next));
+    setActivityRemaining(activityRemainingFromState(next));
   }, []);
 
   const refresh = useCallback(async () => {
@@ -76,6 +81,7 @@ export function useAppState() {
           listen<TimerTick>("timer-tick", (event) => {
             if (!cancelled) {
               setRemaining(event.payload.remainingSeconds);
+              setActivityRemaining(event.payload.activityRemainingSeconds);
             }
           })
         ]);
@@ -122,7 +128,7 @@ export function useAppState() {
       return;
     }
 
-    // Это только визуальный тост, а не логика напоминаний.
+    // Только скрытое live-region сообщение для доступности.
     const timeout = window.setTimeout(() => setFired(null), 8_000);
     return () => window.clearTimeout(timeout);
   }, [fired]);
@@ -155,6 +161,18 @@ export function useAppState() {
     [runAction]
   );
 
+  const setReminderPaused = useCallback(
+    (kind: ReminderKind, paused: boolean) =>
+      runAction(() => setReminderPausedCommand(kind, paused)),
+    [runAction]
+  );
+
+  const completeActivity = useCallback(
+    (kind: ReminderKind) =>
+      runAction(() => completeActivityCommand(kind)),
+    [runAction]
+  );
+
   const snooze = useCallback(
     (kind: ReminderKind, minutes?: number) =>
       runAction(() => snoozeCommand(kind, minutes)),
@@ -180,6 +198,7 @@ export function useAppState() {
   return {
     state,
     remaining,
+    activityRemaining,
     loading,
     busy,
     error,
@@ -189,6 +208,8 @@ export function useAppState() {
     clearFired: () => setFired(null),
     pauseAll,
     resumeAll,
+    setReminderPaused,
+    completeActivity,
     snooze,
     resetTimer,
     toggleReminder,
@@ -205,6 +226,20 @@ function remainingFromState(state: AppState): RemainingSeconds {
 
   for (const reminder of state.reminders) {
     result[reminder.kind] = reminder.remainingSeconds;
+  }
+
+  return result;
+}
+
+function activityRemainingFromState(state: AppState): RemainingSeconds {
+  const result: RemainingSeconds = {
+    water: null,
+    stretch: null,
+    eyes: null
+  };
+
+  for (const reminder of state.reminders) {
+    result[reminder.kind] = reminder.activity?.remainingSeconds ?? null;
   }
 
   return result;

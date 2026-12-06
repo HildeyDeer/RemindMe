@@ -2,6 +2,7 @@ mod commands;
 mod core;
 mod notifications;
 mod settings;
+mod sound;
 mod state;
 mod timer;
 mod tray;
@@ -64,6 +65,8 @@ pub fn run() {
             commands::update_settings,
             commands::pause_all,
             commands::resume_all,
+            commands::set_reminder_paused,
+            commands::complete_activity,
             commands::snooze,
             commands::reset_timer,
             commands::toggle_reminder,

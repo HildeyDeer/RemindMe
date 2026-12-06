@@ -4,6 +4,8 @@ export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export type ReminderStatus = "active" | "snoozed" | "paused" | "disabled";
 
+export type PauseReason = "global" | "individual";
+
 export interface ReminderConfig {
   enabled: boolean;
   intervalMinutes: number;
@@ -17,8 +19,17 @@ export interface Settings {
   alwaysOnTop: boolean;
   showNativeNotifications: boolean;
   showWindowOnReminder: boolean;
+  soundEnabled: boolean;
   snoozeMinutes: number;
+  bottleVolumeMl: number;
   startMinimized: boolean;
+}
+
+export interface ReminderActivity {
+  durationSeconds: number;
+  remainingSeconds: number;
+  endsAtMs: number;
+  instruction: string;
 }
 
 export interface ReminderState {
@@ -27,10 +38,12 @@ export interface ReminderState {
   enabled: boolean;
   intervalMinutes: number;
   status: ReminderStatus;
+  pauseReason: PauseReason | null;
   nextDueAt: number | null;
   snoozedUntil: number | null;
   remainingSeconds: number | null;
   lastFiredAt: number | null;
+  activity: ReminderActivity | null;
 }
 
 export interface AppState {
@@ -55,4 +68,5 @@ export interface RemainingSeconds {
 export interface TimerTick {
   serverTime: number;
   remainingSeconds: RemainingSeconds;
+  activityRemainingSeconds: RemainingSeconds;
 }

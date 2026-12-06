@@ -9,8 +9,7 @@ use crate::settings::{self, SettingsDto};
 use crate::state::{
     now_ms, AppStateDto, ReminderFiredDto, ReminderKind, RuntimeState, TimerTickDto,
 };
-use crate::timer;
-use crate::tray;
+use crate::{notifications, sound, timer, tray};
 
 pub struct AppCore {
     app: AppHandle,
@@ -116,6 +115,24 @@ impl AppCore {
         })
     }
 
+    pub fn set_reminder_paused(
+        self: &Arc<Self>,
+        kind: ReminderKind,
+        paused: bool,
+    ) -> Result<AppStateDto, String> {
+        self.commit(|state, now| {
+            if paused {
+                state.pause_reminder(kind, now)
+            } else {
+                state.resume_reminder(kind, now)
+            }
+        })
+    }
+
+    pub fn complete_activity(self: &Arc<Self>, kind: ReminderKind) -> Result<AppStateDto, String> {
+        self.commit(|state, _now| state.complete_activity(kind))
+    }
+
     pub fn snooze(
         self: &Arc<Self>,
         kind: ReminderKind,
@@ -141,7 +158,7 @@ impl AppCore {
 
     pub(crate) fn on_timer_due(&self, kind: ReminderKind, generation: u64) -> Option<i64> {
         let now = now_ms();
-        let (snapshot, outcome, settings) = {
+        let (snapshot, outcome, settings, message) = {
             let mut state = self.inner.lock();
 
             if !state.is_timer_current(kind, generation) {
@@ -156,7 +173,8 @@ impl AppCore {
             let outcome = state.fire_if_due(kind, now)?;
             let snapshot = state.snapshot(now);
             let settings = state.settings().clone();
-            (snapshot, outcome, settings)
+            let message = state.reminder_message(kind);
+            (snapshot, outcome, settings, message)
         };
 
         if let Err(error) = self.app.emit("state-updated", &snapshot) {
@@ -166,17 +184,26 @@ impl AppCore {
         let payload = ReminderFiredDto {
             kind,
             fired_at: outcome.fired_at,
-            message: kind.message_ru().to_string(),
+            message: message.clone(),
         };
         if let Err(error) = self.app.emit("reminder-fired", &payload) {
             eprintln!("Не удалось отправить reminder-fired: {error}");
         }
 
-        if settings.show_native_notifications {
-            crate::notifications::send_native(&self.app, kind);
+        let native_shown = if settings.show_native_notifications {
+            notifications::send_native(&self.app, kind, &message, settings.sound_enabled)
+        } else {
+            false
+        };
+
+        // Если нативные уведомления выключены или не отправились,
+        // отдельный системный сигнал всё равно можно включить настройкой.
+        if settings.sound_enabled && !native_shown {
+            sound::play();
         }
+
         if settings.show_window_on_reminder {
-            crate::notifications::show_main_window(&self.app);
+            notifications::show_main_window(&self.app);
         }
 
         Some(outcome.next_due_at)

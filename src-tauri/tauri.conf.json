@@ -25,7 +25,9 @@
         "focus": true,
         "alwaysOnTop": false,
         "decorations": true,
-        "transparent": false
+        "transparent": false,
+        "theme": "Light",
+        "backgroundColor": "#eceae4"
       }
     ],
     "security": {

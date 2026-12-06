@@ -8,6 +8,20 @@ use crate::settings::{
     MIN_SNOOZE_MINUTES,
 };
 
+/// Короткие практики после сигнала. Длительности выбраны из общих
+/// рекомендаций, а не из произвольных значений:
+/// - глаза: правило 20–20–20 (20 секунд взгляда вдаль);
+/// - разминка: 2 минуты движения;
+/// - вода: около минуты на спокойную порцию.
+pub const WATER_ACTIVITY_SECONDS: u32 = 60;
+pub const STRETCH_ACTIVITY_SECONDS: u32 = 120;
+pub const EYES_ACTIVITY_SECONDS: u32 = 20;
+
+/// Ориентир для одной порции воды: 150–250 мл.
+/// Берём около 40% бутылки, но не выходим за эти пределы.
+pub const MIN_WATER_PORTION_ML: u32 = 150;
+pub const MAX_WATER_PORTION_ML: u32 = 250;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReminderKind {
@@ -27,11 +41,11 @@ impl ReminderKind {
         }
     }
 
-    pub const fn message_ru(self) -> &'static str {
+    pub const fn activity_duration_seconds(self) -> u32 {
         match self {
-            Self::Water => "Пора выпить воды 💧",
-            Self::Stretch => "Встаньте и немного разомнитесь 🧘",
-            Self::Eyes => "Дайте глазам отдохнуть: посмотрите вдаль 20 секунд 👀",
+            Self::Water => WATER_ACTIVITY_SECONDS,
+            Self::Stretch => STRETCH_ACTIVITY_SECONDS,
+            Self::Eyes => EYES_ACTIVITY_SECONDS,
         }
     }
 }
@@ -42,18 +56,40 @@ pub enum TimerMode {
     Snoozed,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PauseReason {
+    Global,
+    Individual,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReminderPhase {
-    Active { due_at_ms: i64 },
-    Snoozed { due_at_ms: i64 },
-    Paused { remaining_ms: i64, mode: TimerMode },
+    Active {
+        due_at_ms: i64,
+    },
+    Snoozed {
+        due_at_ms: i64,
+    },
+    Paused {
+        remaining_ms: i64,
+        mode: TimerMode,
+        reason: PauseReason,
+    },
     Disabled,
+}
+
+#[derive(Debug, Clone)]
+pub struct ActivitySession {
+    pub ends_at_ms: i64,
+    pub duration_seconds: u32,
+    pub instruction: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct ReminderRuntime {
     pub phase: ReminderPhase,
     pub last_fired_at: Option<i64>,
+    pub activity: Option<ActivitySession>,
     /// Поколение задачи-таймера. Любое изменение расписания увеличивает его,
     /// поэтому устаревшая tokio-задача не сможет сработать.
     pub generation: u64,
@@ -64,6 +100,7 @@ impl ReminderRuntime {
         Self {
             phase,
             last_fired_at: None,
+            activity: None,
             generation: 1,
         }
     }
@@ -85,6 +122,22 @@ pub enum ReminderStatusDto {
     Disabled,
 }
 
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PauseReasonDto {
+    Global,
+    Individual,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderActivityDto {
+    pub duration_seconds: u32,
+    pub remaining_seconds: u64,
+    pub ends_at_ms: i64,
+    pub instruction: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReminderStateDto {
@@ -93,10 +146,12 @@ pub struct ReminderStateDto {
     pub enabled: bool,
     pub interval_minutes: u32,
     pub status: ReminderStatusDto,
+    pub pause_reason: Option<PauseReasonDto>,
     pub next_due_at: Option<i64>,
     pub snoozed_until: Option<i64>,
     pub remaining_seconds: Option<u64>,
     pub last_fired_at: Option<i64>,
+    pub activity: Option<ReminderActivityDto>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -129,6 +184,7 @@ pub struct RemainingSecondsDto {
 pub struct TimerTickDto {
     pub server_time: i64,
     pub remaining_seconds: RemainingSecondsDto,
+    pub activity_remaining_seconds: RemainingSecondsDto,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,6 +212,7 @@ impl RuntimeState {
                 ReminderPhase::Paused {
                     remaining_ms: interval_ms(config.interval_minutes),
                     mode: TimerMode::Regular,
+                    reason: PauseReason::Global,
                 }
             } else {
                 ReminderPhase::Active {
@@ -179,6 +236,10 @@ impl RuntimeState {
 
     pub fn config(&self, kind: ReminderKind) -> &ReminderConfig {
         settings_config(&self.settings, kind)
+    }
+
+    pub fn reminder_message(&self, kind: ReminderKind) -> String {
+        reminder_message(kind, &self.settings)
     }
 
     pub fn snapshot(&self, now_ms: i64) -> AppStateDto {
@@ -267,6 +328,8 @@ impl RuntimeState {
         }
 
         let interval = interval_ms(self.config(kind).interval_minutes);
+        let activity_duration = kind.activity_duration_seconds();
+        let activity_instruction = activity_instruction(kind, &self.settings);
         let runtime = self.reminders.get_mut(&kind)?;
 
         let due_at_ms = match runtime.phase {
@@ -283,6 +346,11 @@ impl RuntimeState {
             due_at_ms: next_due_at,
         };
         runtime.last_fired_at = Some(now_ms);
+        runtime.activity = Some(ActivitySession {
+            ends_at_ms: now_ms.saturating_add(i64::from(activity_duration) * 1_000),
+            duration_seconds: activity_duration,
+            instruction: activity_instruction,
+        });
         self.revision = self.revision.wrapping_add(1);
 
         Some(FireOutcome {
@@ -311,6 +379,80 @@ impl RuntimeState {
         self.revision = self.revision.wrapping_add(1);
     }
 
+    /// Ставит на паузу только одно напоминание, сохраняя остаток таймера.
+    pub fn pause_reminder(&mut self, kind: ReminderKind, now_ms: i64) -> Result<(), String> {
+        if !self.config(kind).enabled {
+            return Err(format!("«{}» выключено в настройках", kind.title_ru()));
+        }
+
+        let interval = interval_ms(self.config(kind).interval_minutes);
+        let runtime = self
+            .reminders
+            .get_mut(&kind)
+            .ok_or_else(|| "Напоминание не найдено".to_string())?;
+
+        let (remaining_ms, mode) = match runtime.phase {
+            ReminderPhase::Active { due_at_ms } => {
+                ((due_at_ms - now_ms).max(0), TimerMode::Regular)
+            }
+            ReminderPhase::Snoozed { due_at_ms } => {
+                ((due_at_ms - now_ms).max(0), TimerMode::Snoozed)
+            }
+            ReminderPhase::Paused { .. } => return Ok(()),
+            ReminderPhase::Disabled => return Err("Напоминание выключено".into()),
+        };
+
+        runtime.phase = ReminderPhase::Paused {
+            remaining_ms: if remaining_ms > 0 {
+                remaining_ms
+            } else {
+                interval
+            },
+            mode,
+            reason: PauseReason::Individual,
+        };
+        runtime.generation = runtime.generation.wrapping_add(1);
+        self.revision = self.revision.wrapping_add(1);
+        Ok(())
+    }
+
+    /// Продолжает только индивидуально приостановленный таймер.
+    pub fn resume_reminder(&mut self, kind: ReminderKind, now_ms: i64) -> Result<(), String> {
+        if self.settings.paused_all {
+            return Err("Сначала снимите глобальную паузу".into());
+        }
+        if !self.config(kind).enabled {
+            return Err(format!("«{}» выключено в настройках", kind.title_ru()));
+        }
+
+        let runtime = self
+            .reminders
+            .get_mut(&kind)
+            .ok_or_else(|| "Напоминание не найдено".to_string())?;
+
+        let ReminderPhase::Paused {
+            remaining_ms,
+            mode,
+            reason,
+        } = runtime.phase.clone()
+        else {
+            return Ok(());
+        };
+
+        if reason == PauseReason::Global {
+            return Err("Этот таймер остановлен глобальной паузой".into());
+        }
+
+        let due_at_ms = now_ms.saturating_add(remaining_ms.max(1));
+        runtime.phase = match mode {
+            TimerMode::Regular => ReminderPhase::Active { due_at_ms },
+            TimerMode::Snoozed => ReminderPhase::Snoozed { due_at_ms },
+        };
+        runtime.generation = runtime.generation.wrapping_add(1);
+        self.revision = self.revision.wrapping_add(1);
+        Ok(())
+    }
+
     pub fn snooze(&mut self, kind: ReminderKind, minutes: u32, now_ms: i64) -> Result<(), String> {
         if !(MIN_SNOOZE_MINUTES..=MAX_SNOOZE_MINUTES).contains(&minutes) {
             return Err(format!(
@@ -329,9 +471,14 @@ impl RuntimeState {
             .get_mut(&kind)
             .ok_or_else(|| "Напоминание не найдено".to_string())?;
 
+        if matches!(runtime.phase, ReminderPhase::Paused { .. }) {
+            return Err("Сначала продолжите этот таймер".into());
+        }
+
         runtime.phase = ReminderPhase::Snoozed {
             due_at_ms: now_ms.saturating_add(i64::from(minutes) * 60_000),
         };
+        runtime.activity = None;
         runtime.generation = runtime.generation.wrapping_add(1);
         self.revision = self.revision.wrapping_add(1);
         Ok(())
@@ -347,6 +494,7 @@ impl RuntimeState {
             ReminderPhase::Paused {
                 remaining_ms: interval,
                 mode: TimerMode::Regular,
+                reason: PauseReason::Global,
             }
         } else {
             ReminderPhase::Active {
@@ -360,6 +508,7 @@ impl RuntimeState {
             .ok_or_else(|| "Напоминание не найдено".to_string())?;
         runtime.phase = phase;
         runtime.last_fired_at = None;
+        runtime.activity = None;
         runtime.generation = runtime.generation.wrapping_add(1);
         self.revision = self.revision.wrapping_add(1);
         Ok(())
@@ -382,6 +531,7 @@ impl RuntimeState {
             ReminderPhase::Paused {
                 remaining_ms: interval,
                 mode: TimerMode::Regular,
+                reason: PauseReason::Global,
             }
         } else {
             ReminderPhase::Active {
@@ -395,8 +545,21 @@ impl RuntimeState {
             .get_mut(&kind)
             .ok_or_else(|| "Напоминание не найдено".to_string())?;
         runtime.phase = phase;
+        runtime.activity = None;
         runtime.generation = runtime.generation.wrapping_add(1);
         self.revision = self.revision.wrapping_add(1);
+        Ok(())
+    }
+
+    pub fn complete_activity(&mut self, kind: ReminderKind) -> Result<(), String> {
+        let runtime = self
+            .reminders
+            .get_mut(&kind)
+            .ok_or_else(|| "Напоминание не найдено".to_string())?;
+
+        if runtime.activity.take().is_some() {
+            self.revision = self.revision.wrapping_add(1);
+        }
         Ok(())
     }
 
@@ -419,6 +582,7 @@ impl RuntimeState {
                     ReminderPhase::Paused {
                         remaining_ms: interval,
                         mode: TimerMode::Regular,
+                        reason: PauseReason::Global,
                     }
                 } else {
                     ReminderPhase::Active {
@@ -428,6 +592,7 @@ impl RuntimeState {
 
                 if let Some(runtime) = self.reminders.get_mut(&kind) {
                     runtime.phase = phase;
+                    runtime.activity = None;
                     runtime.generation = runtime.generation.wrapping_add(1);
                 }
             }
@@ -476,7 +641,11 @@ impl RuntimeState {
                 interval
             };
 
-            runtime.phase = ReminderPhase::Paused { remaining_ms, mode };
+            runtime.phase = ReminderPhase::Paused {
+                remaining_ms,
+                mode,
+                reason: PauseReason::Global,
+            };
             runtime.generation = runtime.generation.wrapping_add(1);
         }
     }
@@ -492,9 +661,20 @@ impl RuntimeState {
                 continue;
             };
 
-            let ReminderPhase::Paused { remaining_ms, mode } = runtime.phase.clone() else {
+            let ReminderPhase::Paused {
+                remaining_ms,
+                mode,
+                reason,
+            } = runtime.phase.clone()
+            else {
                 continue;
             };
+
+            // Индивидуальная пауза не должна сниматься кнопкой «Продолжить»
+            // для всех таймеров.
+            if reason == PauseReason::Individual {
+                continue;
+            }
 
             let remaining_ms = if remaining_ms > 0 {
                 remaining_ms
@@ -515,28 +695,54 @@ impl RuntimeState {
         let config = self.config(kind);
         let runtime = self.reminders.get(&kind);
 
-        let (status, next_due_at, snoozed_until, remaining_seconds) =
+        let (status, pause_reason, next_due_at, snoozed_until, remaining_seconds) =
             match runtime.map(|item| &item.phase) {
                 Some(ReminderPhase::Active { due_at_ms }) if config.enabled => (
                     ReminderStatusDto::Active,
+                    None,
                     Some(*due_at_ms),
                     None,
                     Some(seconds_until(*due_at_ms, now_ms)),
                 ),
                 Some(ReminderPhase::Snoozed { due_at_ms }) if config.enabled => (
                     ReminderStatusDto::Snoozed,
+                    None,
                     Some(*due_at_ms),
                     Some(*due_at_ms),
                     Some(seconds_until(*due_at_ms, now_ms)),
                 ),
-                Some(ReminderPhase::Paused { remaining_ms, .. }) if config.enabled => (
+                Some(ReminderPhase::Paused {
+                    remaining_ms,
+                    reason,
+                    ..
+                }) if config.enabled => (
                     ReminderStatusDto::Paused,
+                    Some(match reason {
+                        PauseReason::Global => PauseReasonDto::Global,
+                        PauseReason::Individual => PauseReasonDto::Individual,
+                    }),
                     None,
                     None,
                     Some(ceil_seconds(*remaining_ms)),
                 ),
-                _ => (ReminderStatusDto::Disabled, None, None, None),
+                _ => (ReminderStatusDto::Disabled, None, None, None, None),
             };
+
+        let activity = if config.enabled {
+            runtime
+                .and_then(|item| item.activity.as_ref())
+                .and_then(|activity| {
+                    let remaining_ms = activity.ends_at_ms.saturating_sub(now_ms);
+                    (remaining_ms > 0).then(|| ReminderActivityDto {
+                        duration_seconds: activity.duration_seconds,
+                        remaining_seconds: ceil_seconds(remaining_ms),
+                        ends_at_ms: activity.ends_at_ms,
+                        instruction: activity.instruction.clone(),
+                    })
+                })
+        } else {
+            None
+        };
 
         ReminderStateDto {
             kind,
@@ -544,10 +750,12 @@ impl RuntimeState {
             enabled: config.enabled,
             interval_minutes: config.interval_minutes,
             status,
+            pause_reason,
             next_due_at,
             snoozed_until,
             remaining_seconds,
             last_fired_at: runtime.and_then(|item| item.last_fired_at),
+            activity,
         }
     }
 
@@ -557,20 +765,89 @@ impl RuntimeState {
             stretch: None,
             eyes: None,
         };
+        let mut activity_remaining_seconds = RemainingSecondsDto {
+            water: None,
+            stretch: None,
+            eyes: None,
+        };
 
         for kind in ReminderKind::ALL {
             let dto = self.reminder_dto(kind, now_ms);
+            let activity_seconds = dto.activity.as_ref().map(|item| item.remaining_seconds);
+
             match kind {
-                ReminderKind::Water => remaining_seconds.water = dto.remaining_seconds,
-                ReminderKind::Stretch => remaining_seconds.stretch = dto.remaining_seconds,
-                ReminderKind::Eyes => remaining_seconds.eyes = dto.remaining_seconds,
+                ReminderKind::Water => {
+                    remaining_seconds.water = dto.remaining_seconds;
+                    activity_remaining_seconds.water = activity_seconds;
+                }
+                ReminderKind::Stretch => {
+                    remaining_seconds.stretch = dto.remaining_seconds;
+                    activity_remaining_seconds.stretch = activity_seconds;
+                }
+                ReminderKind::Eyes => {
+                    remaining_seconds.eyes = dto.remaining_seconds;
+                    activity_remaining_seconds.eyes = activity_seconds;
+                }
             }
         }
 
         TimerTickDto {
             server_time: now_ms,
             remaining_seconds,
+            activity_remaining_seconds,
         }
+    }
+}
+
+pub fn reminder_message(kind: ReminderKind, settings: &SettingsDto) -> String {
+    match kind {
+        ReminderKind::Water => format!(
+            "Пора выпить воды: {} мл",
+            water_portion_ml(settings.bottle_volume_ml)
+        ),
+        ReminderKind::Stretch => "Встаньте и разомнитесь в течение 2 минут".to_string(),
+        ReminderKind::Eyes => "Посмотрите вдаль в течение 20 секунд".to_string(),
+    }
+}
+
+pub fn activity_instruction(kind: ReminderKind, settings: &SettingsDto) -> String {
+    match kind {
+        ReminderKind::Water => {
+            let bottle_volume_ml = settings.bottle_volume_ml.max(1);
+            let portion = water_portion_ml(bottle_volume_ml);
+            let percent = ((portion * 100 + bottle_volume_ml / 2) / bottle_volume_ml).min(100);
+            format!(
+                "Выпейте {} мл — примерно {}% бутылки {}. Пейте небольшими глотками.",
+                portion,
+                percent,
+                format_bottle_liters(bottle_volume_ml)
+            )
+        }
+        ReminderKind::Stretch => {
+            "Встаньте и подвигайтесь: шея, плечи, спина. Две минуты без экрана.".to_string()
+        }
+        ReminderKind::Eyes => {
+            "Смотрите на объект примерно в 6 метрах от экрана в течение 20 секунд.".to_string()
+        }
+    }
+}
+
+pub fn water_portion_ml(bottle_volume_ml: u32) -> u32 {
+    let raw = bottle_volume_ml.saturating_mul(2) / 5;
+    let rounded = ((raw + 12) / 25) * 25;
+    rounded.clamp(MIN_WATER_PORTION_ML, MAX_WATER_PORTION_ML)
+}
+
+fn format_bottle_liters(milliliters: u32) -> String {
+    let whole = milliliters / 1_000;
+    let remainder = milliliters % 1_000;
+
+    if remainder == 0 {
+        format!("{whole} л")
+    } else if remainder.is_multiple_of(100) {
+        format!("{whole},{:01} л", remainder / 100)
+    } else {
+        format!("{whole},{:02} л", remainder / 10)
     }
 }
 
@@ -626,39 +903,70 @@ mod tests {
     const MINUTE: i64 = 60_000;
 
     fn state() -> RuntimeState {
-        let settings = SettingsDto::default();
-        RuntimeState::new(settings, T0)
+        RuntimeState::new(SettingsDto::default(), T0)
+    }
+
+    fn water_state(state: &RuntimeState, now: i64) -> ReminderStateDto {
+        state
+            .snapshot(now)
+            .reminders
+            .into_iter()
+            .find(|item| item.kind == ReminderKind::Water)
+            .unwrap()
     }
 
     #[test]
-    fn initial_schedule_uses_configured_intervals() {
+    fn initial_schedule_uses_health_based_defaults() {
         let state = state();
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(T0 + 45 * MINUTE)
+            Some(T0 + 60 * MINUTE)
         );
         assert_eq!(
             state.current_due_at(ReminderKind::Stretch),
-            Some(T0 + 30 * MINUTE)
+            Some(T0 + 45 * MINUTE)
         );
         assert_eq!(state.current_due_at(ReminderKind::Eyes), None);
         assert_eq!(state.timer_specs().len(), 2);
     }
 
     #[test]
-    fn fired_reminder_is_not_duplicated_and_is_rescheduled_from_now() {
+    fn fired_reminder_is_not_duplicated_and_starts_activity_timer() {
         let mut state = state();
         let due = state.current_due_at(ReminderKind::Water).unwrap();
 
         let fired = state.fire_if_due(ReminderKind::Water, due).unwrap();
         assert_eq!(fired.fired_at, due);
-        assert_eq!(fired.next_due_at, due + 45 * MINUTE);
+        assert_eq!(fired.next_due_at, due + 60 * MINUTE);
+
+        let water = water_state(&state, due);
+        let activity = water.activity.unwrap();
+        assert_eq!(activity.duration_seconds, WATER_ACTIVITY_SECONDS);
+        assert_eq!(
+            activity.remaining_seconds,
+            u64::from(WATER_ACTIVITY_SECONDS)
+        );
+        assert!(activity.instruction.contains("200 мл"));
 
         // Повторный вызов на том же дедлайне не должен сработать снова.
         assert!(state.fire_if_due(ReminderKind::Water, due).is_none());
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(due + 45 * MINUTE)
+            Some(due + 60 * MINUTE)
+        );
+    }
+
+    #[test]
+    fn activity_expires_without_touching_the_next_reminder() {
+        let mut state = state();
+        let due = state.current_due_at(ReminderKind::Water).unwrap();
+        state.fire_if_due(ReminderKind::Water, due).unwrap();
+
+        let water = water_state(&state, due + 61_000);
+        assert!(water.activity.is_none());
+        assert_eq!(
+            state.current_due_at(ReminderKind::Water),
+            Some(due + 60 * MINUTE)
         );
     }
 
@@ -668,7 +976,7 @@ mod tests {
         let wake_at = T0 + 10 * 60 * MINUTE;
 
         let fired = state.fire_if_due(ReminderKind::Stretch, wake_at).unwrap();
-        assert_eq!(fired.next_due_at, wake_at + 30 * MINUTE);
+        assert_eq!(fired.next_due_at, wake_at + 45 * MINUTE);
         assert!(state.fire_if_due(ReminderKind::Stretch, wake_at).is_none());
     }
 
@@ -681,43 +989,75 @@ mod tests {
         assert!(state.settings().paused_all);
         assert!(state.timer_specs().is_empty());
 
-        let water = state
-            .snapshot(pause_at)
-            .reminders
-            .into_iter()
-            .find(|item| item.kind == ReminderKind::Water)
-            .unwrap();
+        let water = water_state(&state, pause_at);
         assert!(matches!(water.status, ReminderStatusDto::Paused));
-        assert_eq!(water.remaining_seconds, Some(35 * 60));
+        assert!(matches!(water.pause_reason, Some(PauseReasonDto::Global)));
+        assert_eq!(water.remaining_seconds, Some(50 * 60));
 
         let resume_at = pause_at + 3 * 60 * MINUTE;
         state.resume_all(resume_at);
         assert!(!state.settings().paused_all);
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(resume_at + 35 * MINUTE)
+            Some(resume_at + 50 * MINUTE)
         );
+    }
+
+    #[test]
+    fn individual_pause_survives_global_resume_until_explicitly_resumed() {
+        let mut state = state();
+        let pause_at = T0 + 10 * MINUTE;
+        state.pause_reminder(ReminderKind::Water, pause_at).unwrap();
+
+        let water = water_state(&state, pause_at);
+        assert!(matches!(
+            water.pause_reason,
+            Some(PauseReasonDto::Individual)
+        ));
+        assert_eq!(water.remaining_seconds, Some(50 * 60));
+
+        state.pause_all(pause_at + MINUTE);
+        state.resume_all(pause_at + 2 * MINUTE);
+
+        let water = water_state(&state, pause_at + 2 * MINUTE);
+        assert!(matches!(water.status, ReminderStatusDto::Paused));
+        assert!(matches!(
+            water.pause_reason,
+            Some(PauseReasonDto::Individual)
+        ));
+
+        let resume_at = pause_at + 3 * MINUTE;
+        state
+            .resume_reminder(ReminderKind::Water, resume_at)
+            .unwrap();
+        assert_eq!(
+            state.current_due_at(ReminderKind::Water),
+            Some(resume_at + 50 * MINUTE)
+        );
+    }
+
+    #[test]
+    fn resume_reminder_is_rejected_during_global_pause() {
+        let mut state = state();
+        state.pause_all(T0);
+        let error = state.resume_reminder(ReminderKind::Water, T0).unwrap_err();
+        assert!(error.contains("глобальную"));
     }
 
     #[test]
     fn pause_after_deadline_falls_back_to_full_interval_on_resume() {
         let mut state = state();
-        let pause_at = T0 + 50 * MINUTE;
+        let pause_at = T0 + 70 * MINUTE;
         state.pause_all(pause_at);
 
-        let paused = state.snapshot(pause_at);
-        let water = paused
-            .reminders
-            .iter()
-            .find(|item| item.kind == ReminderKind::Water)
-            .unwrap();
-        assert_eq!(water.remaining_seconds, Some(45 * 60));
+        let water = water_state(&state, pause_at);
+        assert_eq!(water.remaining_seconds, Some(60 * 60));
 
         let resume_at = pause_at + MINUTE;
         state.resume_all(resume_at);
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(resume_at + 45 * MINUTE)
+            Some(resume_at + 60 * MINUTE)
         );
     }
 
@@ -727,21 +1067,28 @@ mod tests {
         let snooze_at = T0 + 5 * MINUTE;
         state.snooze(ReminderKind::Water, 5, snooze_at).unwrap();
 
-        let snoozed = state.snapshot(snooze_at);
-        let water = snoozed
-            .reminders
-            .iter()
-            .find(|item| item.kind == ReminderKind::Water)
-            .unwrap();
+        let water = water_state(&state, snooze_at);
         assert!(matches!(water.status, ReminderStatusDto::Snoozed));
-        assert_eq!(water.interval_minutes, 45);
+        assert_eq!(water.interval_minutes, 60);
         assert_eq!(water.snoozed_until, Some(snooze_at + 5 * MINUTE));
 
         let snooze_due = snooze_at + 5 * MINUTE;
         let fired = state
             .fire_if_due(ReminderKind::Water, snooze_due)
             .expect("snoozed reminder must fire");
-        assert_eq!(fired.next_due_at, snooze_due + 45 * MINUTE);
+        assert_eq!(fired.next_due_at, snooze_due + 60 * MINUTE);
+    }
+
+    #[test]
+    fn snooze_is_rejected_while_individually_paused() {
+        let mut state = state();
+        state
+            .pause_reminder(ReminderKind::Water, T0 + MINUTE)
+            .unwrap();
+        let error = state
+            .snooze(ReminderKind::Water, 5, T0 + MINUTE)
+            .unwrap_err();
+        assert!(error.contains("продолжите"));
     }
 
     #[test]
@@ -761,12 +1108,14 @@ mod tests {
     }
 
     #[test]
-    fn disabling_reminder_cancels_its_timer() {
+    fn disabling_reminder_cancels_its_timer_and_activity() {
         let mut state = state();
         let old_generation = state.timer_generation(ReminderKind::Water);
+        let due = state.current_due_at(ReminderKind::Water).unwrap();
+        state.fire_if_due(ReminderKind::Water, due).unwrap();
 
         state
-            .toggle_reminder(ReminderKind::Water, false, T0)
+            .toggle_reminder(ReminderKind::Water, false, due)
             .unwrap();
 
         assert!(!state.config(ReminderKind::Water).enabled);
@@ -775,6 +1124,7 @@ mod tests {
             .timer_specs()
             .iter()
             .all(|spec| spec.kind != ReminderKind::Water));
+        assert!(water_state(&state, due).activity.is_none());
     }
 
     #[test]
@@ -792,15 +1142,58 @@ mod tests {
         state.apply_settings(settings, T0 + 10 * MINUTE).unwrap();
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(T0 + 10 * MINUTE + 43 * MINUTE)
+            Some(T0 + 10 * MINUTE + 58 * MINUTE)
         );
     }
 
     #[test]
-    fn snooze_is_rejected_while_globally_paused() {
+    fn water_portion_depends_on_bottle_volume_and_stays_safe() {
+        assert_eq!(water_portion_ml(350), 150);
+        assert_eq!(water_portion_ml(500), 200);
+        assert_eq!(water_portion_ml(750), 250);
+        assert_eq!(water_portion_ml(1_000), 250);
+
+        let settings = SettingsDto {
+            bottle_volume_ml: 1_000,
+            ..SettingsDto::default()
+        };
+        let mut state = RuntimeState::new(settings, T0);
+        let due = state.current_due_at(ReminderKind::Water).unwrap();
+        state.fire_if_due(ReminderKind::Water, due).unwrap();
+
+        let activity = water_state(&state, due).activity.unwrap();
+        assert!(activity.instruction.contains("250 мл"));
+        assert!(activity.instruction.contains("25%"));
+    }
+
+    #[test]
+    fn complete_activity_clears_the_session() {
         let mut state = state();
-        state.pause_all(T0);
-        let error = state.snooze(ReminderKind::Water, 5, T0).unwrap_err();
-        assert!(error.contains("паузу"));
+        let due = state.current_due_at(ReminderKind::Water).unwrap();
+        state.fire_if_due(ReminderKind::Water, due).unwrap();
+        assert!(water_state(&state, due).activity.is_some());
+
+        state.complete_activity(ReminderKind::Water).unwrap();
+        assert!(water_state(&state, due).activity.is_none());
+    }
+
+    #[test]
+    fn eyes_activity_uses_twenty_second_rule() {
+        let mut settings = SettingsDto::default();
+        settings.eyes.enabled = true;
+        let mut state = RuntimeState::new(settings, T0);
+        let due = state.current_due_at(ReminderKind::Eyes).unwrap();
+        state.fire_if_due(ReminderKind::Eyes, due).unwrap();
+
+        let eyes = state
+            .snapshot(due)
+            .reminders
+            .into_iter()
+            .find(|item| item.kind == ReminderKind::Eyes)
+            .unwrap();
+        assert_eq!(
+            eyes.activity.unwrap().duration_seconds,
+            EYES_ACTIVITY_SECONDS
+        );
     }
 }

@@ -3,16 +3,39 @@ use tauri_plugin_notification::NotificationExt;
 
 use crate::state::ReminderKind;
 
-pub fn send_native(app: &AppHandle, kind: ReminderKind) {
-    let result = app
+/// Возвращает `true`, если системное уведомление удалось отправить.
+pub fn send_native(
+    app: &AppHandle,
+    kind: ReminderKind,
+    message: &str,
+    sound_enabled: bool,
+) -> bool {
+    let mut builder = app
         .notification()
         .builder()
         .title(format!("RemindMe · {}", kind.title_ru()))
-        .body(kind.message_ru())
-        .show();
+        .body(message);
 
-    if let Err(error) = result {
-        eprintln!("Не удалось показать системное уведомление: {error}");
+    if sound_enabled {
+        builder = builder.sound(notification_sound_name());
+    }
+
+    match builder.show() {
+        Ok(()) => true,
+        Err(error) => {
+            eprintln!("Не удалось показать системное уведомление: {error}");
+            false
+        }
+    }
+}
+
+fn notification_sound_name() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "Default"
+    } else if cfg!(target_os = "macos") {
+        "Glass"
+    } else {
+        "message-new-instant"
     }
 }
 
