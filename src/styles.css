@@ -1018,6 +1018,11 @@ p {
   justify-content: center;
 }
 
+.centered-state {
+  align-items: center;
+  justify-content: center;
+}
+
 .loading-card {
   display: flex;
   flex-direction: column;
@@ -1067,7 +1072,6 @@ p {
   background: var(--accent);
   animation: loading 1.4s ease-in-out infinite;
 }
-
 .modal-backdrop {
   position: fixed;
   inset: 0;

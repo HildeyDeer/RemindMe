@@ -8,12 +8,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.1",
+    date: "07.12.2026",
+    changes: {
+      ru: [
+        "Полностью переработан установщик Windows: тёмные страницы в стиле приложения, брендированные изображения и выбор языка.",
+        "Иконка приложения и установщика обновлена: часы в тёмной рамке без лишних значков.",
+        "Установщик ставит приложение в профиль пользователя и создаёт ярлык в меню «Пуск».",
+        "Для Linux публикуются пакеты .deb и .AppImage."
+      ],
+      en: [
+        "The Windows installer is fully redesigned: dark app-styled pages, branded artwork and language selection.",
+        "The app and installer icon is updated: a clock in a dark frame without extra badges.",
+        "The installer places the app in the user profile and creates a Start Menu shortcut.",
+        "Linux .deb and .AppImage packages are published."
+      ]
+    }
+  },
+  {
     version: "0.3.0",
     date: "07.12.2026",
     changes: {
       ru: [
         "Русский и английский интерфейс с переключателем языка.",
+        "Тёмный брендированный установщик Windows с выбором языка и иконкой приложения.",
         "Адаптация сборки и поведения под Linux.",
+        "Для Linux публикуются пакеты .deb и .AppImage.",
         "Результат проверки обновлений показывается во всплывающем попапе.",
         "Плавная пульсация таймера перед срабатыванием.",
         "Практика завершается автоматически по истечении времени.",
@@ -29,7 +49,9 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
       en: [
         "Russian and English interface with a language switch.",
+        "Dark branded Windows installer with language selection and the app icon.",
         "Linux build and behavior adaptation.",
+        "Linux .deb and .AppImage packages are published.",
         "Update check results appear in a floating popup.",
         "Gentle timer pulse as the deadline approaches.",
         "Practice finishes automatically when its time runs out.",

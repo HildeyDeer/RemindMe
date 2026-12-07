@@ -60,10 +60,9 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
     return null;
   }
 
-  const windowsAsset =
-    release.assets.find((asset) => /windows.*\.zip$/i.test(asset.name)) ??
-    release.assets.find((asset) => /\.zip$/i.test(asset.name)) ??
-    release.assets.find((asset) => /\.exe$/i.test(asset.name));
+  const downloadUrl =
+    pickAsset(release.assets, detectPlatform())?.browser_download_url ??
+    release.html_url;
 
   return {
     currentVersion: APP_VERSION,
@@ -71,9 +70,50 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
     title: release.name ?? `RemindMe ${latestVersion}`,
     notes: release.body ?? "",
     releaseUrl: release.html_url,
-    downloadUrl: windowsAsset?.browser_download_url ?? release.html_url,
+    downloadUrl,
     publishedAt: release.published_at
   };
+}
+
+type Platform = "windows" | "macos" | "linux" | "other";
+
+function detectPlatform(): Platform {
+  const agent = navigator.userAgent.toLowerCase();
+  if (agent.includes("windows")) {
+    return "windows";
+  }
+  if (agent.includes("android")) {
+    return "other";
+  }
+  if (agent.includes("linux")) {
+    return "linux";
+  }
+  if (agent.includes("mac os") || agent.includes("macintosh")) {
+    return "macos";
+  }
+  return "other";
+}
+
+function pickAsset(
+  assets: GitHubReleaseAsset[],
+  platform: Platform
+): GitHubReleaseAsset | undefined {
+  const patterns: RegExp[] =
+    platform === "windows"
+      ? [/windows.*\.zip$/i, /\.zip$/i, /\.exe$/i, /\.msi$/i]
+      : platform === "linux"
+        ? [/\.appimage$/i, /linux.*\.zip$/i, /\.deb$/i, /\.rpm$/i, /\.zip$/i]
+        : platform === "macos"
+          ? [/\.dmg$/i, /macos.*\.zip$/i, /\.zip$/i]
+          : [/\.zip$/i, /\.appimage$/i, /\.exe$/i, /\.dmg$/i];
+
+  for (const pattern of patterns) {
+    const match = assets.find((asset) => pattern.test(asset.name));
+    if (match) {
+      return match;
+    }
+  }
+  return undefined;
 }
 
 export function normalizeVersion(value: string): string {

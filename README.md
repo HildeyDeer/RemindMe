@@ -13,7 +13,7 @@ It lives in the system tray and helps you take short breaks during work:
 - stand up and stretch;
 - rest your eyes.
 
-The current version is **0.3.0**.
+The current version is **0.3.1**.
 Repository: <https://github.com/HildeyDeer/RemindMe>
 
 ### Features
@@ -40,6 +40,7 @@ Repository: <https://github.com/HildeyDeer/RemindMe>
 - Minimized start and close-to-tray behavior.
 - Custom themed dropdowns and time pickers with animated opening and closing.
 - Scroll areas use mask fade without blur.
+- Dark branded Windows installer with a Russian/English language selector.
 - Linux build verification in GitHub Actions.
 
 ### How it works
@@ -245,6 +246,46 @@ Output:
 - macOS: `.dmg` / `.app`
 - Linux: `.deb` / `.AppImage` / `.rpm`, depending on the target.
 
+#### Release downloads
+
+Windows and Linux builds are published on GitHub Releases. Installers are
+platform-specific:
+
+- Windows: `RemindMe_*_x64-setup.exe` or `RemindMe_*_x64_en-US.msi`;
+- Linux x64: `RemindMe_*_amd64.AppImage` or `RemindMe_*_amd64.deb`.
+
+The `.exe` and `.msi` files do not run on Linux. Use the AppImage, the `.deb`
+package, or build from source.
+
+AppImage:
+
+```bash
+chmod +x RemindMe_0.3.1_amd64.AppImage
+./RemindMe_0.3.1_amd64.AppImage
+```
+
+Debian/Ubuntu `.deb`:
+
+```bash
+sudo apt install ./RemindMe_0.3.1_amd64.deb
+```
+
+#### Windows installer
+
+The NSIS installer uses the RemindMe dark palette, a branded sidebar/header,
+its own icon and a Russian/English language selector. It installs per-user into
+`%LOCALAPPDATA%\RemindMe`; the directory and Start Menu pages are skipped so the
+flow stays consistent with the app style.
+
+Installer assets live in `src-tauri/installer/` and can be regenerated with:
+
+```bash
+python src-tauri/installer/generate_installer_assets.py
+npx tauri icon src-tauri/installer/icon-source.png
+```
+
+The custom NSIS template is `src-tauri/installer/installer.nsi`.
+
 ### Tests and checks
 
 ```bash
@@ -290,7 +331,7 @@ current water plan.
 - по желанию напоминает об отдыхе глаз.
 
 Приложение живёт в системном трее и не зависит от активности окна. Текущая
-версия — **0.3.0**.  
+версия — **0.3.1**.  
 Репозиторий: <https://github.com/HildeyDeer/RemindMe>
 
 ### Возможности
@@ -324,6 +365,7 @@ current water plan.
 - Кастомные тематические выпадающие меню и выборы времени с анимацией открытия
   и закрытия.
 - В прокручиваемых областях используется mask-затухание без blur.
+- Тёмный брендированный установщик Windows с выбором языка русский/английский.
 - Linux-сборка дополнительно проверяется в GitHub Actions.
 
 ### Как это работает
@@ -530,6 +572,46 @@ npm run tauri build
 - Windows: `src-tauri/target/release/bundle/`
 - macOS: `.dmg` / `.app`
 - Linux: `.deb` / `.AppImage` / `.rpm` — в зависимости от цели.
+
+#### Загрузка релиза
+
+Сборки для Windows и Linux публикуются в GitHub Releases. Установщики
+платформозависимые:
+
+- Windows: `RemindMe_*_x64-setup.exe` или `RemindMe_*_x64_en-US.msi`;
+- Linux x64: `RemindMe_*_amd64.AppImage` или `RemindMe_*_amd64.deb`.
+
+Файлы `.exe` и `.msi` на Linux не запускаются. Нужен AppImage, `.deb` или
+сборка из исходников.
+
+AppImage:
+
+```bash
+chmod +x RemindMe_0.3.1_amd64.AppImage
+./RemindMe_0.3.1_amd64.AppImage
+```
+
+Debian/Ubuntu `.deb`:
+
+```bash
+sudo apt install ./RemindMe_0.3.1_amd64.deb
+```
+
+#### Установщик Windows
+
+NSIS-установщик использует тёмную палитру RemindMe, брендированные sidebar и
+header, собственную иконку и выбор языка русский/английский. Установка идёт
+для текущего пользователя в `%LOCALAPPDATA%\RemindMe`; страницы выбора папки и
+меню «Пуск» пропускаются, чтобы сохранить единый стиль.
+
+Ресурсы установщика лежат в `src-tauri/installer/` и пересоздаются командой:
+
+```bash
+python src-tauri/installer/generate_installer_assets.py
+npx tauri icon src-tauri/installer/icon-source.png
+```
+
+Кастомный NSIS-шаблон: `src-tauri/installer/installer.nsi`.
 
 ### Тесты и проверки
 
