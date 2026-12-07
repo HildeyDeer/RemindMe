@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use tauri::State;
+use tauri::{Manager, State};
 
 use crate::core::AppCore;
 use crate::settings::SettingsDto;
@@ -14,6 +14,20 @@ pub fn get_state(core: State<'_, Arc<AppCore>>) -> AppStateDto {
 #[tauri::command]
 pub fn get_settings(core: State<'_, Arc<AppCore>>) -> SettingsDto {
     core.settings()
+}
+
+#[tauri::command]
+pub fn minimize_main_window(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.minimize();
+    }
+}
+
+#[tauri::command]
+pub fn hide_main_window(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+    }
 }
 
 #[tauri::command]

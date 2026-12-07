@@ -70,6 +70,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::get_settings,
+            commands::minimize_main_window,
+            commands::hide_main_window,
             commands::open_external_url,
             commands::update_settings,
             commands::pause_all,

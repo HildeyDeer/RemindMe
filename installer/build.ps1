@@ -15,6 +15,8 @@ try {
     npm run build
     if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
 
+    # Force Tauri to re-embed the freshly built frontend assets.
+    (Get-Item (Join-Path $root "src-tauri/build.rs")).LastWriteTime = Get-Date
     cargo build --manifest-path (Join-Path $root "src-tauri/Cargo.toml") --release --bin remindme --features tauri/custom-protocol
     if ($LASTEXITCODE -ne 0) { throw "RemindMe build failed" }
 
@@ -22,6 +24,7 @@ try {
     Copy-Item (Join-Path $root "src-tauri/target/release/remindme.exe") (Join-Path $payload "remindme.exe") -Force
     Copy-Item (Join-Path $root "src-tauri/icons/128x128.png") (Join-Path $payload "128x128.png") -Force
 
+    (Get-Item (Join-Path $PSScriptRoot "build.rs")).LastWriteTime = Get-Date
     cargo build --manifest-path (Join-Path $PSScriptRoot "Cargo.toml") --release --features tauri/custom-protocol
     if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
 

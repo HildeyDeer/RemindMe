@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-
 import { ChangelogDialog } from "./components/ChangelogDialog";
 import { ReminderCard } from "./components/ReminderCard";
 import { ScrollRegion } from "./components/ScrollRegion";
@@ -20,7 +18,7 @@ import {
 import { useAppState } from "./hooks/useAppState";
 import { useUpdateChecker } from "./hooks/useUpdateChecker";
 import { I18nProvider, useI18n } from "./i18n";
-import { openExternalUrl } from "./api";
+import { hideMainWindow, minimizeMainWindow, openExternalUrl } from "./api";
 import { APP_VERSION } from "./version";
 import type { Language } from "./types";
 
@@ -45,7 +43,6 @@ function AppView({ app }: { app: AppModel }) {
   const tutorialInitialized = useRef(false);
   const updater = useUpdateChecker(Boolean(app.state), language);
   const colorTheme = app.state?.settings.colorTheme ?? "graphite";
-  const appWindow = getCurrentWindow();
 
   useEffect(() => {
     document.documentElement.dataset.theme = colorTheme;
@@ -175,7 +172,7 @@ function AppView({ app }: { app: AppModel }) {
           <button
             type="button"
             className="window-action"
-            onClick={() => void appWindow.minimize()}
+            onClick={() => void minimizeMainWindow()}
             aria-label={t("app.minimize")}
             title={t("app.minimize")}
           >
@@ -184,7 +181,7 @@ function AppView({ app }: { app: AppModel }) {
           <button
             type="button"
             className="window-action window-action-close"
-            onClick={() => void appWindow.close()}
+            onClick={() => void hideMainWindow()}
             aria-label={t("app.closeWindow")}
             title={t("app.closeWindow")}
           >

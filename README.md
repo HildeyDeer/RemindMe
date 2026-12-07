@@ -13,7 +13,7 @@ It lives in the system tray and helps you take short breaks during work:
 - stand up and stretch;
 - rest your eyes.
 
-The current version is **0.3.2**.
+The current version is **0.3.3**.
 Repository: <https://github.com/HildeyDeer/RemindMe>
 
 ### Features
@@ -40,7 +40,7 @@ Repository: <https://github.com/HildeyDeer/RemindMe>
 - Minimized start and close-to-tray behavior.
 - Custom themed dropdowns and time pickers with animated opening and closing.
 - Scroll areas use mask fade without blur.
-- Frameless app window with a custom dark titlebar and window controls.
+- Frameless app window with a custom dark titlebar that stretches with the window while content stays centered.
 - Fully custom Tauri installer with dark UI, RU/EN selector, optional desktop shortcut and built-in uninstaller.
 - Linux build verification in GitHub Actions.
 
@@ -275,14 +275,14 @@ or build from source.
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.2_amd64.AppImage
-./RemindMe_0.3.2_amd64.AppImage
+chmod +x RemindMe_0.3.3_amd64.AppImage
+./RemindMe_0.3.3_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.2_amd64.deb
+sudo apt install ./RemindMe_0.3.3_amd64.deb
 ```
 
 #### Windows installer
@@ -347,7 +347,7 @@ current water plan.
 - по желанию напоминает об отдыхе глаз.
 
 Приложение живёт в системном трее и не зависит от активности окна. Текущая
-версия — **0.3.2**.  
+версия — **0.3.3**.  
 Репозиторий: <https://github.com/HildeyDeer/RemindMe>
 
 ### Возможности
@@ -381,7 +381,8 @@ current water plan.
 - Кастомные тематические выпадающие меню и выборы времени с анимацией открытия
   и закрытия.
 - В прокручиваемых областях используется mask-затухание без blur.
-- Тёмный брендированный установщик Windows с выбором языка русский/английский.
+- Кастомное окно приложения с тёмным заголовком, который растягивается по ширине, а контент остаётся по центру.
+- Полностью кастомный установщик Tauri: тёмный интерфейс, выбор языка, ярлык и встроенный деинсталлятор.
 - Linux-сборка дополнительно проверяется в GitHub Actions.
 
 ### Как это работает
@@ -617,14 +618,14 @@ Windows-`.exe` на Linux не запускается. Нужен AppImage, `.de
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.2_amd64.AppImage
-./RemindMe_0.3.2_amd64.AppImage
+chmod +x RemindMe_0.3.3_amd64.AppImage
+./RemindMe_0.3.3_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.2_amd64.deb
+sudo apt install ./RemindMe_0.3.3_amd64.deb
 ```
 
 #### Установщик Windows

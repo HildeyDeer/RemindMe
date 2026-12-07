@@ -8,6 +8,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.3",
+    date: "07.12.2026",
+    changes: {
+      ru: [
+        "Заголовок приложения теперь растягивается на всю ширину окна, а контент остаётся по центру.",
+        "Элементы заголовка адаптируются при сужении окна: скрываются подписи, кнопки остаются доступными.",
+        "Кнопки свернуть и скрыть в трей работают через надёжные команды приложения."
+      ],
+      en: [
+        "The app titlebar now stretches across the full window width while content stays centered.",
+        "Titlebar controls adapt when the window narrows: labels hide and icon buttons remain available.",
+        "Minimize and hide-to-tray buttons now use reliable app commands."
+      ]
+    }
+  },
+  {
     version: "0.3.2",
     date: "07.12.2026",
     changes: {

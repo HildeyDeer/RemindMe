@@ -14,6 +14,14 @@ export function getSettings(): Promise<Settings> {
   return invoke<Settings>("get_settings");
 }
 
+export function minimizeMainWindow(): Promise<void> {
+  return invoke<void>("minimize_main_window");
+}
+
+export function hideMainWindow(): Promise<void> {
+  return invoke<void>("hide_main_window");
+}
+
 export function openExternalUrl(url: string): Promise<void> {
   return invoke<void>("open_external_url", { url });
 }
