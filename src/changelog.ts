@@ -15,12 +15,14 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Полностью переработан установщик Windows: тёмные страницы в стиле приложения, брендированные изображения и выбор языка.",
         "Иконка приложения и установщика обновлена: часы в тёмной рамке без лишних значков.",
         "Установщик ставит приложение в профиль пользователя и создаёт ярлык в меню «Пуск».",
+        "Исправлен цвет текста и галочек на финальной странице установщика.",
         "Для Linux публикуются пакеты .deb и .AppImage."
       ],
       en: [
         "The Windows installer is fully redesigned: dark app-styled pages, branded artwork and language selection.",
         "The app and installer icon is updated: a clock in a dark frame without extra badges.",
         "The installer places the app in the user profile and creates a Start Menu shortcut.",
+        "The finish page text and checkbox colors are fixed.",
         "Linux .deb and .AppImage packages are published."
       ]
     }

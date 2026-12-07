@@ -275,7 +275,8 @@ sudo apt install ./RemindMe_0.3.1_amd64.deb
 The NSIS installer uses the RemindMe dark palette, a branded sidebar/header,
 its own icon and a Russian/English language selector. It installs per-user into
 `%LOCALAPPDATA%\RemindMe`; the directory and Start Menu pages are skipped so the
-flow stays consistent with the app style.
+flow stays consistent with the app style. The native NSIS title bar and button
+strip remain system-styled; the page content and artwork are branded.
 
 Installer assets live in `src-tauri/installer/` and can be regenerated with:
 
@@ -602,7 +603,9 @@ sudo apt install ./RemindMe_0.3.1_amd64.deb
 NSIS-установщик использует тёмную палитру RemindMe, брендированные sidebar и
 header, собственную иконку и выбор языка русский/английский. Установка идёт
 для текущего пользователя в `%LOCALAPPDATA%\RemindMe`; страницы выбора папки и
-меню «Пуск» пропускаются, чтобы сохранить единый стиль.
+меню «Пуск» пропускаются, чтобы сохранить единый стиль. Нативные заголовок окна
+и нижняя полоса кнопок NSIS остаются системными; содержимое страниц и графика
+брендированы.
 
 Ресурсы установщика лежат в `src-tauri/installer/` и пересоздаются командой:
 

@@ -231,6 +231,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 ; Installer pages, must be ordered as they appear
 ; 1. Welcome Page
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW ApplyDarkChrome
 !insertmacro MUI_PAGE_WELCOME
 
 ; 2. License Page (if defined)
@@ -261,6 +262,7 @@ Page custom PageReinstall PageLeaveReinstall
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
 ; 7. Installation page
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW ApplyDarkChrome
 !insertmacro MUI_PAGE_INSTFILES
 
 ; 8. Finish page
@@ -276,6 +278,7 @@ Page custom PageReinstall PageLeaveReinstall
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION RunMainBinary
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishShow
 ; Allow hooks to `!undef` or redefine the finish page defines above
 !ifmacrodef NSIS_HOOK_PREFINISHPAGE
   !insertmacro NSIS_HOOK_PREFINISHPAGE
@@ -284,6 +287,27 @@ Page custom PageReinstall PageLeaveReinstall
 
 Function RunMainBinary
   nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
+FunctionEnd
+
+Function ApplyDarkChrome
+  ; Use pointer-sized handles on x64.
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 20, *i 1, i 4)'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 19, *i 1, i 4)'
+  System::Call 'uxtheme::SetWindowTheme(p $HWNDPARENT, w "DarkMode_Explorer", w "")'
+  ; Theme the standard wizard buttons as well, when the OS supports it.
+  GetDlgItem $0 $HWNDPARENT 1
+  System::Call 'uxtheme::SetWindowTheme(p $0, w "DarkMode_Explorer", w "")'
+  GetDlgItem $0 $HWNDPARENT 2
+  System::Call 'uxtheme::SetWindowTheme(p $0, w "DarkMode_Explorer", w "")'
+  GetDlgItem $0 $HWNDPARENT 3
+  System::Call 'uxtheme::SetWindowTheme(p $0, w "DarkMode_Explorer", w "")'
+FunctionEnd
+
+Function FinishShow
+  Call ApplyDarkChrome
+  ; SetCtlColors does not always reach checkbox text on older controls.
+  SetCtlColors $mui.FinishPage.Run "${MUI_TEXTCOLOR}" "${MUI_BGCOLOR}"
+  SetCtlColors $mui.FinishPage.ShowReadme "${MUI_TEXTCOLOR}" "${MUI_BGCOLOR}"
 FunctionEnd
 
 
