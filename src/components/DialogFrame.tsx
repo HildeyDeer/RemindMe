@@ -5,6 +5,7 @@ import {
   type ReactNode
 } from "react";
 
+import { useI18n } from "../i18n";
 import { CloseIcon } from "./Icons";
 
 interface DialogFrameProps {
@@ -22,6 +23,7 @@ export function DialogFrame({
   children,
   footer
 }: DialogFrameProps) {
+  const { t } = useI18n();
   const [closing, setClosing] = useState(false);
   const closedRef = useRef(false);
   const closeTimer = useRef<number | null>(null);
@@ -78,7 +80,7 @@ export function DialogFrame({
             type="button"
             className="icon-action"
             onClick={beginClose}
-            aria-label="Закрыть"
+            aria-label={t("dialog.close")}
           >
             <CloseIcon size={17} />
           </button>

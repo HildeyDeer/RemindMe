@@ -5,8 +5,8 @@ use chrono::{Days, Local, NaiveDate, NaiveTime, TimeZone};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{
-    ReminderConfig, SettingsDto, WorkdayStartMode, MAX_INTERVAL_MINUTES, MAX_SNOOZE_MINUTES,
-    MIN_INTERVAL_MINUTES, MIN_SNOOZE_MINUTES,
+    Language, ReminderConfig, SettingsDto, WorkdayStartMode, MAX_INTERVAL_MINUTES,
+    MAX_SNOOZE_MINUTES, MIN_INTERVAL_MINUTES, MIN_SNOOZE_MINUTES,
 };
 
 /// Короткие практики после сигнала. Длительности выбраны из общих
@@ -36,11 +36,19 @@ pub enum ReminderKind {
 impl ReminderKind {
     pub const ALL: [Self; 3] = [Self::Water, Self::Stretch, Self::Eyes];
 
-    pub const fn title_ru(self) -> &'static str {
-        match self {
-            Self::Water => "Вода",
-            Self::Stretch => "Разминка",
-            Self::Eyes => "Глаза",
+    pub const fn title(self, language: Language) -> &'static str {
+        if language.is_en() {
+            match self {
+                Self::Water => "Water",
+                Self::Stretch => "Stretch",
+                Self::Eyes => "Eyes",
+            }
+        } else {
+            match self {
+                Self::Water => "Вода",
+                Self::Stretch => "Разминка",
+                Self::Eyes => "Глаза",
+            }
         }
     }
 
@@ -85,8 +93,8 @@ pub enum ReminderPhase {
 pub struct ActivitySession {
     pub ends_at_ms: i64,
     pub duration_seconds: u32,
-    pub instruction: String,
     pub water_portion_ml: Option<u32>,
+    pub water_refill_due: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -521,6 +529,32 @@ impl RuntimeState {
         &self.settings
     }
 
+    fn is_en(&self) -> bool {
+        self.settings.language.is_en()
+    }
+
+    fn disabled_error(&self, kind: ReminderKind) -> String {
+        if self.is_en() {
+            format!(
+                "“{}” is disabled in settings",
+                kind.title(self.settings.language)
+            )
+        } else {
+            format!(
+                "«{}» выключено в настройках",
+                kind.title(self.settings.language)
+            )
+        }
+    }
+
+    fn not_found_error(&self) -> String {
+        if self.is_en() {
+            "Reminder not found".into()
+        } else {
+            "Напоминание не найдено".into()
+        }
+    }
+
     pub fn water_plan(&self) -> &WaterPlan {
         &self.water_plan
     }
@@ -538,10 +572,18 @@ impl RuntimeState {
         if kind == ReminderKind::Water {
             let portion = self.water_plan.next_portion_ml(&self.settings);
             if self.water_plan.refill_due {
-                return "Пора наполнить бутылку и продолжить пить воду".to_string();
+                return if self.is_en() {
+                    "Time to refill the bottle and keep drinking water".to_string()
+                } else {
+                    "Пора наполнить бутылку и продолжить пить воду".to_string()
+                };
             }
             if portion == 0 {
-                return "Дневная норма воды выполнена".to_string();
+                return if self.is_en() {
+                    "Daily water goal is complete".to_string()
+                } else {
+                    "Дневная норма воды выполнена".to_string()
+                };
             }
         }
         reminder_message(kind, &self.settings)
@@ -647,8 +689,6 @@ impl RuntimeState {
                 .ensure_portion_capacity(&self.settings, portion_ml);
         }
         let refill_due = kind == ReminderKind::Water && self.water_plan.refill_due;
-        let activity_instruction =
-            activity_instruction(kind, &self.settings, water_portion, refill_due);
         let next_due_at = if kind == ReminderKind::Water {
             self.water_plan.next_due(&self.settings, now_ms)
         } else {
@@ -672,8 +712,8 @@ impl RuntimeState {
         runtime.activity = Some(ActivitySession {
             ends_at_ms: now_ms.saturating_add(i64::from(activity_duration) * 1_000),
             duration_seconds: activity_duration,
-            instruction: activity_instruction,
             water_portion_ml: water_portion,
+            water_refill_due: refill_due,
         });
         self.revision = self.revision.wrapping_add(1);
 
@@ -706,14 +746,12 @@ impl RuntimeState {
     /// Ставит на паузу только одно напоминание, сохраняя остаток таймера.
     pub fn pause_reminder(&mut self, kind: ReminderKind, now_ms: i64) -> Result<(), String> {
         if !self.config(kind).enabled {
-            return Err(format!("«{}» выключено в настройках", kind.title_ru()));
+            return Err(self.disabled_error(kind));
         }
 
         let interval = interval_ms(self.config(kind).interval_minutes);
-        let runtime = self
-            .reminders
-            .get_mut(&kind)
-            .ok_or_else(|| "Напоминание не найдено".to_string())?;
+        let not_found = self.not_found_error();
+        let runtime = self.reminders.get_mut(&kind).ok_or(not_found)?;
 
         let (remaining_ms, mode) = match runtime.phase {
             ReminderPhase::Active { due_at_ms } => {
@@ -723,7 +761,13 @@ impl RuntimeState {
                 ((due_at_ms - now_ms).max(0), TimerMode::Snoozed)
             }
             ReminderPhase::Paused { .. } => return Ok(()),
-            ReminderPhase::Disabled => return Err("Напоминание выключено".into()),
+            ReminderPhase::Disabled => {
+                return Err(if self.is_en() {
+                    "Reminder is disabled".into()
+                } else {
+                    "Напоминание выключено".into()
+                });
+            }
         };
 
         runtime.phase = ReminderPhase::Paused {
@@ -743,16 +787,18 @@ impl RuntimeState {
     /// Продолжает только индивидуально приостановленный таймер.
     pub fn resume_reminder(&mut self, kind: ReminderKind, now_ms: i64) -> Result<(), String> {
         if self.settings.paused_all {
-            return Err("Сначала снимите глобальную паузу".into());
+            return Err(if self.is_en() {
+                "Turn off the global pause first".into()
+            } else {
+                "Сначала снимите глобальную паузу".into()
+            });
         }
         if !self.config(kind).enabled {
-            return Err(format!("«{}» выключено в настройках", kind.title_ru()));
+            return Err(self.disabled_error(kind));
         }
 
-        let runtime = self
-            .reminders
-            .get_mut(&kind)
-            .ok_or_else(|| "Напоминание не найдено".to_string())?;
+        let not_found = self.not_found_error();
+        let runtime = self.reminders.get_mut(&kind).ok_or(not_found)?;
 
         let ReminderPhase::Paused {
             remaining_ms,
@@ -764,7 +810,11 @@ impl RuntimeState {
         };
 
         if reason == PauseReason::Global {
-            return Err("Этот таймер остановлен глобальной паузой".into());
+            return Err(if self.is_en() {
+                "This timer is stopped by the global pause".into()
+            } else {
+                "Этот таймер остановлен глобальной паузой".into()
+            });
         }
 
         let due_at_ms = now_ms.saturating_add(remaining_ms.max(1));
@@ -779,24 +829,32 @@ impl RuntimeState {
 
     pub fn snooze(&mut self, kind: ReminderKind, minutes: u32, now_ms: i64) -> Result<(), String> {
         if !(MIN_SNOOZE_MINUTES..=MAX_SNOOZE_MINUTES).contains(&minutes) {
-            return Err(format!(
-                "Отложить можно на {MIN_SNOOZE_MINUTES}–{MAX_SNOOZE_MINUTES} минут"
-            ));
+            return Err(if self.is_en() {
+                format!("Snooze is available for {MIN_SNOOZE_MINUTES}–{MAX_SNOOZE_MINUTES} minutes")
+            } else {
+                format!("Отложить можно на {MIN_SNOOZE_MINUTES}–{MAX_SNOOZE_MINUTES} минут")
+            });
         }
         if self.settings.paused_all {
-            return Err("Сначала снимите глобальную паузу".into());
+            return Err(if self.is_en() {
+                "Turn off the global pause first".into()
+            } else {
+                "Сначала снимите глобальную паузу".into()
+            });
         }
         if !self.config(kind).enabled {
-            return Err(format!("«{}» выключено в настройках", kind.title_ru()));
+            return Err(self.disabled_error(kind));
         }
 
-        let runtime = self
-            .reminders
-            .get_mut(&kind)
-            .ok_or_else(|| "Напоминание не найдено".to_string())?;
+        let not_found = self.not_found_error();
+        let runtime = self.reminders.get_mut(&kind).ok_or(not_found)?;
 
         if matches!(runtime.phase, ReminderPhase::Paused { .. }) {
-            return Err("Сначала продолжите этот таймер".into());
+            return Err(if self.is_en() {
+                "Resume this timer first".into()
+            } else {
+                "Сначала продолжите этот таймер".into()
+            });
         }
 
         runtime.phase = ReminderPhase::Snoozed {
@@ -810,7 +868,7 @@ impl RuntimeState {
 
     pub fn reset_timer(&mut self, kind: ReminderKind, now_ms: i64) -> Result<(), String> {
         if !self.config(kind).enabled {
-            return Err(format!("«{}» выключено в настройках", kind.title_ru()));
+            return Err(self.disabled_error(kind));
         }
 
         let interval = interval_ms(self.config(kind).interval_minutes);
@@ -830,10 +888,8 @@ impl RuntimeState {
             ReminderPhase::Active { due_at_ms }
         };
 
-        let runtime = self
-            .reminders
-            .get_mut(&kind)
-            .ok_or_else(|| "Напоминание не найдено".to_string())?;
+        let not_found = self.not_found_error();
+        let runtime = self.reminders.get_mut(&kind).ok_or(not_found)?;
         runtime.phase = phase;
         runtime.last_fired_at = None;
         runtime.activity = None;
@@ -872,10 +928,8 @@ impl RuntimeState {
         };
 
         config_mut(&mut self.settings, kind).enabled = enabled;
-        let runtime = self
-            .reminders
-            .get_mut(&kind)
-            .ok_or_else(|| "Напоминание не найдено".to_string())?;
+        let not_found = self.not_found_error();
+        let runtime = self.reminders.get_mut(&kind).ok_or(not_found)?;
         runtime.phase = phase;
         runtime.activity = None;
         runtime.generation = runtime.generation.wrapping_add(1);
@@ -884,24 +938,51 @@ impl RuntimeState {
     }
 
     pub fn complete_activity(&mut self, kind: ReminderKind, now_ms: i64) -> Result<(), String> {
-        let runtime = self
-            .reminders
-            .get_mut(&kind)
-            .ok_or_else(|| "Напоминание не найдено".to_string())?;
-        let activity = runtime.activity.take();
-
-        if let Some(activity) = activity {
-            if kind == ReminderKind::Water {
-                if let Some(portion_ml) = activity.water_portion_ml {
-                    self.water_plan.ensure_current(&self.settings, now_ms);
-                    self.water_plan
-                        .add_portion(portion_ml, &self.settings, now_ms);
-                    self.replan_water(now_ms);
-                }
-            }
-            self.revision = self.revision.wrapping_add(1);
+        if !self.reminders.contains_key(&kind) {
+            return Err(self.not_found_error());
         }
+        self.finish_activity(kind, now_ms);
         Ok(())
+    }
+
+    /// Завершает практики, у которых истекло время, даже если пользователь
+    /// не нажал «Готово». Для воды порция при этом считается выпитой.
+    pub fn finalize_expired_activities(&mut self, now_ms: i64) -> bool {
+        let mut changed = false;
+
+        for kind in ReminderKind::ALL {
+            let expired = self
+                .reminders
+                .get(&kind)
+                .and_then(|runtime| runtime.activity.as_ref())
+                .is_some_and(|activity| now_ms >= activity.ends_at_ms);
+
+            if expired {
+                self.finish_activity(kind, now_ms);
+                changed = true;
+            }
+        }
+
+        changed
+    }
+
+    fn finish_activity(&mut self, kind: ReminderKind, now_ms: i64) {
+        let Some(runtime) = self.reminders.get_mut(&kind) else {
+            return;
+        };
+        let Some(activity) = runtime.activity.take() else {
+            return;
+        };
+
+        if kind == ReminderKind::Water {
+            if let Some(portion_ml) = activity.water_portion_ml {
+                self.water_plan.ensure_current(&self.settings, now_ms);
+                self.water_plan
+                    .add_portion(portion_ml, &self.settings, now_ms);
+                self.replan_water(now_ms);
+            }
+        }
+        self.revision = self.revision.wrapping_add(1);
     }
 
     fn replan_water(&mut self, now_ms: i64) {
@@ -1102,7 +1183,12 @@ impl RuntimeState {
                         duration_seconds: activity.duration_seconds,
                         remaining_seconds: ceil_seconds(remaining_ms),
                         ends_at_ms: activity.ends_at_ms,
-                        instruction: activity.instruction.clone(),
+                        instruction: activity_instruction(
+                            kind,
+                            &self.settings,
+                            activity.water_portion_ml,
+                            activity.water_refill_due,
+                        ),
                     })
                 })
         } else {
@@ -1111,7 +1197,7 @@ impl RuntimeState {
 
         ReminderStateDto {
             kind,
-            label: kind.title_ru().to_string(),
+            label: kind.title(self.settings.language).to_string(),
             enabled: config.enabled,
             interval_minutes: config.interval_minutes,
             status,
@@ -1165,13 +1251,28 @@ impl RuntimeState {
 }
 
 pub fn reminder_message(kind: ReminderKind, settings: &SettingsDto) -> String {
+    let en = settings.language.is_en();
     match kind {
-        ReminderKind::Water => format!(
-            "Пора выпить воды: {} мл",
-            water_portion_ml(settings.bottle_volume_ml)
-        ),
-        ReminderKind::Stretch => "Встаньте и разомнитесь в течение 2 минут".to_string(),
-        ReminderKind::Eyes => "Посмотрите вдаль в течение 20 секунд".to_string(),
+        ReminderKind::Water => {
+            let portion = water_portion_ml(settings.bottle_volume_ml);
+            if en {
+                format!("Time to drink water: {portion} ml")
+            } else {
+                format!("Пора выпить воды: {portion} мл")
+            }
+        }
+        ReminderKind::Stretch => if en {
+            "Stand up and stretch for 2 minutes"
+        } else {
+            "Встаньте и разомнитесь в течение 2 минут"
+        }
+        .to_string(),
+        ReminderKind::Eyes => if en {
+            "Look into the distance for 20 seconds"
+        } else {
+            "Посмотрите вдаль в течение 20 секунд"
+        }
+        .to_string(),
     }
 }
 
@@ -1181,34 +1282,60 @@ pub fn activity_instruction(
     water_portion_override: Option<u32>,
     refill_due: bool,
 ) -> String {
+    let en = settings.language.is_en();
     match kind {
         ReminderKind::Water => {
             let bottle_volume_ml = settings.bottle_volume_ml.max(1);
             let portion =
                 water_portion_override.unwrap_or_else(|| water_portion_ml(bottle_volume_ml));
             if portion == 0 {
-                "Дневная норма воды выполнена. Дополнительная вода — по желанию.".to_string()
+                if en {
+                    "Daily water goal is complete. Extra water is optional.".to_string()
+                } else {
+                    "Дневная норма воды выполнена. Дополнительная вода — по желанию.".to_string()
+                }
             } else if refill_due {
+                if en {
+                    format!(
+                        "Time to refill your bottle ({}). After that, drink {portion} ml — about {}.",
+                        format_bottle_liters(bottle_volume_ml, settings.language),
+                        water_sip_label(portion, settings.language)
+                    )
+                } else {
+                    format!(
+                        "Пора наполнить бутылку ({}). После этого выпейте {portion} мл — примерно {}.",
+                        format_bottle_liters(bottle_volume_ml, settings.language),
+                        water_sip_label(portion, settings.language)
+                    )
+                }
+            } else if en {
                 format!(
-                    "Пора наполнить бутылку ({}). После этого выпейте {} мл — примерно {}.",
-                    format_bottle_liters(bottle_volume_ml),
-                    portion,
-                    water_sip_label(portion)
+                    "Drink {portion} ml from your {} bottle — about {}. Take small sips.",
+                    format_bottle_liters(bottle_volume_ml, settings.language),
+                    water_sip_label(portion, settings.language)
                 )
             } else {
                 format!(
-                    "Выпейте {} мл из бутылки {} — примерно {}. Пейте небольшими глотками.",
-                    portion,
-                    format_bottle_liters(bottle_volume_ml),
-                    water_sip_label(portion)
+                    "Выпейте {portion} мл из бутылки {} — примерно {}. Пейте небольшими глотками.",
+                    format_bottle_liters(bottle_volume_ml, settings.language),
+                    water_sip_label(portion, settings.language)
                 )
             }
         }
         ReminderKind::Stretch => {
-            "Встаньте и подвигайтесь: шея, плечи, спина. Две минуты без экрана.".to_string()
+            if en {
+                "Stand up and move: neck, shoulders, back. Two minutes away from the screen."
+                    .to_string()
+            } else {
+                "Встаньте и подвигайтесь: шея, плечи, спина. Две минуты без экрана.".to_string()
+            }
         }
         ReminderKind::Eyes => {
-            "Смотрите на объект примерно в 6 метрах от экрана в течение 20 секунд.".to_string()
+            if en {
+                "Look at an object about 6 meters away for 20 seconds.".to_string()
+            } else {
+                "Смотрите на объект примерно в 6 метрах от экрана в течение 20 секунд.".to_string()
+            }
         }
     }
 }
@@ -1223,8 +1350,12 @@ pub fn water_sip_count(portion_ml: u32) -> u32 {
     ((portion_ml + WATER_SIP_ML / 2) / WATER_SIP_ML).max(1)
 }
 
-fn water_sip_label(portion_ml: u32) -> String {
+fn water_sip_label(portion_ml: u32, language: Language) -> String {
     let count = water_sip_count(portion_ml);
+    if language.is_en() {
+        return format!("{count} {}", if count == 1 { "sip" } else { "sips" });
+    }
+
     let word = if count % 10 == 1 && count % 100 != 11 {
         "глоток"
     } else if (2..=4).contains(&(count % 10)) && !(12..=14).contains(&(count % 100)) {
@@ -1235,9 +1366,20 @@ fn water_sip_label(portion_ml: u32) -> String {
     format!("{count} {word}")
 }
 
-fn format_bottle_liters(milliliters: u32) -> String {
+fn format_bottle_liters(milliliters: u32, language: Language) -> String {
     let whole = milliliters / 1_000;
     let remainder = milliliters % 1_000;
+
+    if language.is_en() {
+        if remainder == 0 {
+            return format!("{whole} L");
+        }
+        return if remainder.is_multiple_of(100) {
+            format!("{whole}.{:01} L", remainder / 100)
+        } else {
+            format!("{whole}.{:02} L", remainder / 10)
+        };
+    }
 
     if remainder == 0 {
         format!("{whole} л")
@@ -1352,17 +1494,19 @@ mod tests {
     }
 
     #[test]
-    fn activity_expires_without_touching_the_next_reminder() {
+    fn activity_finishes_automatically_and_counts_water() {
         let mut state = state();
         let due = state.current_due_at(ReminderKind::Water).unwrap();
-        let fired = state.fire_if_due(ReminderKind::Water, due).unwrap();
+        state.fire_if_due(ReminderKind::Water, due).unwrap();
 
-        let water = water_state(&state, due + 61_000);
+        let auto_at = due + 61_000;
+        assert!(state.finalize_expired_activities(auto_at));
+
+        let water = water_state(&state, auto_at);
         assert!(water.activity.is_none());
-        assert_eq!(
-            state.current_due_at(ReminderKind::Water),
-            Some(fired.next_due_at)
-        );
+        assert_eq!(state.snapshot(auto_at).water_plan.consumed_ml, 200);
+        assert!(state.current_due_at(ReminderKind::Water).is_some());
+        assert!(!state.finalize_expired_activities(auto_at));
     }
 
     #[test]
@@ -1643,6 +1787,20 @@ mod tests {
         let plan = state.snapshot(next_day).water_plan;
         assert_eq!(plan.consumed_ml, 0);
         assert_eq!(plan.remaining_ml, 500);
+    }
+
+    #[test]
+    fn english_reminder_text_is_localized() {
+        let settings = SettingsDto {
+            language: Language::En,
+            ..SettingsDto::default()
+        };
+        let instruction = activity_instruction(ReminderKind::Water, &settings, Some(200), false);
+        assert!(instruction.contains("Drink 200 ml"));
+        assert!(instruction.contains("sips"));
+        assert_eq!(ReminderKind::Water.title(Language::En), "Water");
+        assert_eq!(ReminderKind::Stretch.title(Language::En), "Stretch");
+        assert_eq!(ReminderKind::Eyes.title(Language::En), "Eyes");
     }
 
     #[test]

@@ -33,6 +33,7 @@ pub fn run() {
 
             let start_minimized = loaded_settings.start_minimized;
             let always_on_top = loaded_settings.always_on_top;
+            let window_title = loaded_settings.language.window_title();
             let water_plan = settings::load_water_plan(&handle);
             let core = Arc::new(AppCore::new(
                 handle.clone(),
@@ -44,6 +45,7 @@ pub fn run() {
             tray::setup(&handle)?;
 
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_title(window_title);
                 let _ = window.set_always_on_top(always_on_top);
                 if start_minimized {
                     let _ = window.hide();

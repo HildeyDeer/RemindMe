@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n";
 import type { AvailableUpdate } from "../update";
 import { DialogFrame } from "./DialogFrame";
 
@@ -8,10 +9,12 @@ interface UpdateDialogProps {
 }
 
 export function UpdateDialog({ update, onClose, onUpdate }: UpdateDialogProps) {
+  const { t } = useI18n();
+
   return (
     <DialogFrame
-      title="Доступно обновление"
-      kicker="Обновление приложения"
+      title={t("update.title")}
+      kicker={t("update.kicker")}
       onClose={onClose}
       footer={(requestClose) => (
         <>
@@ -20,7 +23,7 @@ export function UpdateDialog({ update, onClose, onUpdate }: UpdateDialogProps) {
             className="button button-ghost"
             onClick={requestClose}
           >
-            Отложить
+            {t("update.postpone")}
           </button>
           <button
             type="button"
@@ -30,7 +33,7 @@ export function UpdateDialog({ update, onClose, onUpdate }: UpdateDialogProps) {
               requestClose();
             }}
           >
-            Обновить
+            {t("update.action")}
           </button>
         </>
       )}

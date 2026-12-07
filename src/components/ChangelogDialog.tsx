@@ -1,4 +1,5 @@
 import { CHANGELOG } from "../changelog";
+import { useI18n } from "../i18n";
 import { APP_VERSION } from "../version";
 import { DialogFrame } from "./DialogFrame";
 
@@ -13,10 +14,12 @@ export function ChangelogDialog({
   onCheckUpdates,
   checking
 }: ChangelogDialogProps) {
+  const { t, language } = useI18n();
+
   return (
     <DialogFrame
       title="RemindMe"
-      kicker={`Версия ${APP_VERSION}`}
+      kicker={t("changelog.kicker", { version: APP_VERSION })}
       onClose={onClose}
       footer={(requestClose) => (
         <>
@@ -29,14 +32,14 @@ export function ChangelogDialog({
               onCheckUpdates();
             }}
           >
-            {checking ? "Проверяю…" : "Проверить обновления"}
+            {checking ? t("app.checkingUpdates") : t("changelog.check")}
           </button>
           <button
             type="button"
             className="button button-primary"
             onClick={requestClose}
           >
-            Закрыть
+            {t("changelog.close")}
           </button>
         </>
       )}
@@ -49,7 +52,7 @@ export function ChangelogDialog({
               <span>{entry.date}</span>
             </header>
             <ul>
-              {entry.changes.map((change) => (
+              {entry.changes[language].map((change) => (
                 <li key={change}>{change}</li>
               ))}
             </ul>

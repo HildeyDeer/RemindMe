@@ -6,9 +6,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio_util::sync::CancellationToken;
 
 use crate::settings::{self, SettingsDto};
-use crate::state::{
-    now_ms, AppStateDto, ReminderFiredDto, ReminderKind, RuntimeState, TimerTickDto, WaterPlan,
-};
+use crate::state::{now_ms, AppStateDto, ReminderFiredDto, ReminderKind, RuntimeState, WaterPlan};
 use crate::{notifications, sound, timer, tray};
 
 pub struct AppCore {
@@ -73,25 +71,40 @@ impl AppCore {
         self.inner.lock().settings().clone()
     }
 
-    pub fn tick_payload(&self) -> TimerTickDto {
-        self.inner.lock().tick_payload(now_ms())
-    }
-
-    pub(crate) fn emit_tick_if_visible(&self) {
-        let Some(window) = self.app.get_webview_window("main") else {
-            return;
+    pub(crate) fn on_ticker(self: &Arc<Self>) {
+        let now = now_ms();
+        let (payload, snapshot, water_plan) = {
+            let mut state = self.inner.lock();
+            let changed = state.finalize_expired_activities(now);
+            let payload = state.tick_payload(now);
+            let snapshot = changed.then(|| state.snapshot(now));
+            let water_plan = changed.then(|| state.water_plan().clone());
+            (payload, snapshot, water_plan)
         };
 
-        let visible = window.is_visible().unwrap_or(false);
-        let minimized = window.is_minimized().unwrap_or(false);
-        if !visible || minimized {
-            return;
+        if let (Some(snapshot), Some(water_plan)) = (snapshot, water_plan) {
+            if let Err(error) = settings::save_water_plan(&self.app, &water_plan) {
+                eprintln!("Не удалось сохранить план воды: {error}");
+            }
+            if let Err(error) = self.app.emit("state-updated", &snapshot) {
+                eprintln!("Не удалось отправить state-updated: {error}");
+            }
+            self.reschedule_timers();
         }
 
-        let payload = self.tick_payload();
+        if !self.main_window_visible() {
+            return;
+        }
         if let Err(error) = self.app.emit("timer-tick", &payload) {
             eprintln!("Не удалось отправить timer-tick: {error}");
         }
+    }
+
+    fn main_window_visible(&self) -> bool {
+        let Some(window) = self.app.get_webview_window("main") else {
+            return false;
+        };
+        window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false)
     }
 
     pub fn update_settings(
@@ -191,7 +204,13 @@ impl AppCore {
         }
 
         let native_shown = if settings.show_native_notifications {
-            notifications::send_native(&self.app, kind, &message, settings.sound_enabled)
+            notifications::send_native(
+                &self.app,
+                kind,
+                &message,
+                settings.sound_enabled,
+                settings.language,
+            )
         } else {
             false
         };
@@ -236,14 +255,18 @@ impl AppCore {
         if let Err(error) = save_result {
             // Состояние уже применено в памяти, но пользователь должен знать,
             // что после перезапуска настройки могут не сохраниться.
-            return Err(format!(
-                "Изменение применено, но настройки не сохранены: {error}"
-            ));
+            return Err(if snapshot.settings.language.is_en() {
+                format!("The change was applied, but settings were not saved: {error}")
+            } else {
+                format!("Изменение применено, но настройки не сохранены: {error}")
+            });
         }
         if let Err(error) = water_save_result {
-            return Err(format!(
-                "Изменение применено, но план воды не сохранён: {error}"
-            ));
+            return Err(if snapshot.settings.language.is_en() {
+                format!("The change was applied, but the water plan was not saved: {error}")
+            } else {
+                format!("Изменение применено, но план воды не сохранён: {error}")
+            });
         }
 
         Ok(snapshot)
@@ -251,6 +274,9 @@ impl AppCore {
 
     fn apply_window_preferences(&self, settings: &SettingsDto) {
         if let Some(window) = self.app.get_webview_window("main") {
+            if let Err(error) = window.set_title(settings.language.window_title()) {
+                eprintln!("Не удалось изменить заголовок окна: {error}");
+            }
             if let Err(error) = window.set_always_on_top(settings.always_on_top) {
                 eprintln!("Не удалось изменить always-on-top: {error}");
             }

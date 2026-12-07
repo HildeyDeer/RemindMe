@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use tauri::{path::BaseDirectory, AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
+use crate::settings::Language;
 use crate::state::ReminderKind;
 
 /// Возвращает `true`, если системное уведомление удалось отправить.
@@ -11,11 +12,12 @@ pub fn send_native(
     kind: ReminderKind,
     message: &str,
     sound_enabled: bool,
+    language: Language,
 ) -> bool {
     let mut builder = app
         .notification()
         .builder()
-        .title(format!("RemindMe · {}", kind.title_ru()))
+        .title(format!("RemindMe · {}", kind.title(language)))
         .body(message);
 
     if let Some(icon) = notification_icon(app) {

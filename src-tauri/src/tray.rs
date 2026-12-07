@@ -13,22 +13,41 @@ use crate::state::{AppStateDto, ReminderKind};
 pub struct TrayMenuState {
     // Держим TrayIcon живым: при потере последнего handle иконка удаляется.
     _tray: TrayIcon<Wry>,
+    show: MenuItem<Wry>,
     pause_resume: MenuItem<Wry>,
     water: CheckMenuItem<Wry>,
     stretch: CheckMenuItem<Wry>,
     eyes: CheckMenuItem<Wry>,
+    quit: MenuItem<Wry>,
 }
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let core = core(app).expect("AppCore must be managed before the tray is created");
     let settings = core.settings();
+    let en = settings.language.is_en();
 
-    let show = MenuItem::with_id(app, "show", "Показать окно", true, None::<&str>)?;
+    let show = MenuItem::with_id(
+        app,
+        "show",
+        if en {
+            "Show window"
+        } else {
+            "Показать окно"
+        },
+        true,
+        None::<&str>,
+    )?;
     let pause_resume = MenuItem::with_id(
         app,
         "pause-resume",
         if settings.paused_all {
-            "Продолжить"
+            if en {
+                "Resume"
+            } else {
+                "Продолжить"
+            }
+        } else if en {
+            "Pause"
         } else {
             "Пауза"
         },
@@ -38,7 +57,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let water = CheckMenuItem::with_id(
         app,
         "toggle-water",
-        "Вода",
+        if en { "Water" } else { "Вода" },
         true,
         settings.water.enabled,
         None::<&str>,
@@ -46,7 +65,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let stretch = CheckMenuItem::with_id(
         app,
         "toggle-stretch",
-        "Разминка",
+        if en { "Stretch" } else { "Разминка" },
         true,
         settings.stretch.enabled,
         None::<&str>,
@@ -54,7 +73,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let eyes = CheckMenuItem::with_id(
         app,
         "toggle-eyes",
-        "Глаза",
+        if en { "Eyes" } else { "Глаза" },
         true,
         settings.eyes.enabled,
         None::<&str>,
@@ -62,7 +81,13 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
 
     let separator = PredefinedMenuItem::separator(app)?;
     let separator_before_quit = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
+    let quit = MenuItem::with_id(
+        app,
+        "quit",
+        if en { "Quit" } else { "Выход" },
+        true,
+        None::<&str>,
+    )?;
 
     let menu = Menu::with_items(
         app,
@@ -104,10 +129,12 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
 
     app.manage(TrayMenuState {
         _tray: tray,
+        show,
         pause_resume,
         water,
         stretch,
         eyes,
+        quit,
     });
 
     Ok(())
@@ -118,11 +145,29 @@ pub fn update(app: &AppHandle, state: &AppStateDto) {
         return;
     };
 
+    let en = state.settings.language.is_en();
+    let _ = menu.show.set_text(if en {
+        "Show window"
+    } else {
+        "Показать окно"
+    });
     let _ = menu.pause_resume.set_text(if state.settings.paused_all {
-        "Продолжить"
+        if en {
+            "Resume"
+        } else {
+            "Продолжить"
+        }
+    } else if en {
+        "Pause"
     } else {
         "Пауза"
     });
+    let _ = menu.water.set_text(if en { "Water" } else { "Вода" });
+    let _ = menu
+        .stretch
+        .set_text(if en { "Stretch" } else { "Разминка" });
+    let _ = menu.eyes.set_text(if en { "Eyes" } else { "Глаза" });
+    let _ = menu.quit.set_text(if en { "Quit" } else { "Выход" });
     let _ = menu.water.set_checked(state.settings.water.enabled);
     let _ = menu.stretch.set_checked(state.settings.stretch.enabled);
     let _ = menu.eyes.set_checked(state.settings.eyes.enabled);
@@ -169,7 +214,10 @@ fn toggle_from_tray(app: &AppHandle, kind: ReminderKind) {
     };
 
     if let Err(error) = core.toggle_reminder(kind, !enabled) {
-        eprintln!("Ошибка переключения «{}» из трея: {error}", kind.title_ru());
+        eprintln!(
+            "Ошибка переключения «{}» из трея: {error}",
+            kind.title(settings.language)
+        );
     }
 }
 

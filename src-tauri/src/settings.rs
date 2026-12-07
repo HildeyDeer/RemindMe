@@ -26,6 +26,28 @@ pub enum ColorTheme {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    Ru,
+    En,
+}
+
+impl Language {
+    pub const fn is_en(self) -> bool {
+        matches!(self, Self::En)
+    }
+
+    pub const fn window_title(self) -> &'static str {
+        if self.is_en() {
+            "RemindMe — health reminders"
+        } else {
+            "RemindMe — напоминания о здоровье"
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkdayStartMode {
     AppStart,
@@ -55,6 +77,8 @@ pub struct SettingsDto {
     pub water: ReminderConfig,
     pub stretch: ReminderConfig,
     pub eyes: ReminderConfig,
+    #[serde(default)]
+    pub language: Language,
     pub paused_all: bool,
     pub always_on_top: bool,
     pub show_native_notifications: bool,
@@ -93,6 +117,7 @@ impl Default for SettingsDto {
             water: ReminderConfig::new(true, 60),
             stretch: ReminderConfig::new(true, 45),
             eyes: ReminderConfig::new(false, 20),
+            language: Language::Ru,
             paused_all: false,
             always_on_top: false,
             show_native_notifications: true,
@@ -113,43 +138,72 @@ impl Default for SettingsDto {
 
 impl SettingsDto {
     pub fn validate(&self) -> Result<(), String> {
-        for (name, config) in [
-            ("Вода", &self.water),
-            ("Разминка", &self.stretch),
-            ("Глаза", &self.eyes),
+        let en = self.language.is_en();
+        for (name_ru, name_en, config) in [
+            ("Вода", "Water", &self.water),
+            ("Разминка", "Stretch", &self.stretch),
+            ("Глаза", "Eyes", &self.eyes),
         ] {
             if !(MIN_INTERVAL_MINUTES..=MAX_INTERVAL_MINUTES).contains(&config.interval_minutes) {
-                return Err(format!(
-                    "{name}: интервал должен быть от {MIN_INTERVAL_MINUTES} до \
-                     {MAX_INTERVAL_MINUTES} минут"
-                ));
+                return Err(if en {
+                    format!(
+                        "{name_en}: interval must be between {MIN_INTERVAL_MINUTES} and \
+                         {MAX_INTERVAL_MINUTES} minutes"
+                    )
+                } else {
+                    format!(
+                        "{name_ru}: интервал должен быть от {MIN_INTERVAL_MINUTES} до \
+                         {MAX_INTERVAL_MINUTES} минут"
+                    )
+                });
             }
         }
 
         if !(MIN_SNOOZE_MINUTES..=MAX_SNOOZE_MINUTES).contains(&self.snooze_minutes) {
-            return Err(format!(
-                "Отложение: значение должно быть от {MIN_SNOOZE_MINUTES} до \
-                 {MAX_SNOOZE_MINUTES} минут"
-            ));
+            return Err(if en {
+                format!(
+                    "Snooze: value must be between {MIN_SNOOZE_MINUTES} and \
+                     {MAX_SNOOZE_MINUTES} minutes"
+                )
+            } else {
+                format!(
+                    "Отложение: значение должно быть от {MIN_SNOOZE_MINUTES} до \
+                     {MAX_SNOOZE_MINUTES} минут"
+                )
+            });
         }
 
         if !(MIN_BOTTLE_ML..=MAX_BOTTLE_ML).contains(&self.bottle_volume_ml) {
-            return Err(format!(
-                "Объём бутылки должен быть от {MIN_BOTTLE_ML} до {MAX_BOTTLE_ML} мл"
-            ));
+            return Err(if en {
+                format!("Bottle volume must be between {MIN_BOTTLE_ML} and {MAX_BOTTLE_ML} ml")
+            } else {
+                format!("Объём бутылки должен быть от {MIN_BOTTLE_ML} до {MAX_BOTTLE_ML} мл")
+            });
         }
 
         if self.workday_start_minutes >= 24 * 60 || self.workday_end_minutes > 24 * 60 {
-            return Err("Время рабочего дня указано неверно".into());
+            return Err(if en {
+                "Workday time is invalid".into()
+            } else {
+                "Время рабочего дня указано неверно".into()
+            });
         }
         if self.workday_start_mode == WorkdayStartMode::Fixed
             && self.workday_end_minutes <= self.workday_start_minutes
         {
-            return Err("Конец рабочего дня должен быть позже начала".into());
+            return Err(if en {
+                "Workday end must be later than start".into()
+            } else {
+                "Конец рабочего дня должен быть позже начала".into()
+            });
         }
         if let Some(limit) = self.daily_water_limit_ml {
             if !(100..=10_000).contains(&limit) {
-                return Err("Дневной лимит воды должен быть от 100 до 10 000 мл".into());
+                return Err(if en {
+                    "Daily water limit must be between 100 and 10,000 ml".into()
+                } else {
+                    "Дневной лимит воды должен быть от 100 до 10 000 мл".into()
+                });
             }
         }
 
@@ -208,7 +262,7 @@ pub fn save_water_plan(app: &AppHandle, plan: &WaterPlan) -> Result<(), String> 
 
 #[cfg(test)]
 mod tests {
-    use super::{SettingsDto, WorkdayStartMode};
+    use super::{Language, SettingsDto, WorkdayStartMode};
 
     #[test]
     fn legacy_settings_without_workday_fields_are_migrated() {
@@ -235,6 +289,7 @@ mod tests {
         assert_eq!(settings.workday_start_minutes, 10 * 60);
         assert_eq!(settings.workday_end_minutes, 18 * 60);
         assert_eq!(settings.daily_water_limit_ml, None);
+        assert_eq!(settings.language, Language::Ru);
     }
 
     #[test]

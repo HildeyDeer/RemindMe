@@ -1,34 +1,84 @@
+import type { Language } from "./types";
+
 export interface ChangelogEntry {
   version: string;
   date: string;
-  changes: string[];
+  changes: Record<Language, string[]>;
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.0",
+    date: "07.12.2026",
+    changes: {
+      ru: [
+        "Русский и английский интерфейс с переключателем языка.",
+        "Адаптация сборки и поведения под Linux.",
+        "Результат проверки обновлений показывается во всплывающем попапе.",
+        "Плавная пульсация таймера перед срабатыванием.",
+        "Практика завершается автоматически по истечении времени.",
+        "Кастомные выпадающие меню в блоке воды.",
+        "Прокрутка использует только mask-затухание без blur.",
+        "Обновлённое обучение: вода, рабочий день, статусы и практика."
+      ],
+      en: [
+        "Russian and English interface with a language switch.",
+        "Linux build and behavior adaptation.",
+        "Update check results appear in a floating popup.",
+        "Gentle timer pulse as the deadline approaches.",
+        "Practice finishes automatically when its time runs out.",
+        "Custom dropdown menus in the water section.",
+        "Scroll now uses mask fade without blur.",
+        "Updated guide covering water, the workday, statuses and practice."
+      ]
+    }
+  },
+  {
     version: "0.2.0",
     date: "07.12.2026",
-    changes: [
-      "Проверка обновлений при запуске и вручную.",
-      "Окно обновления с версией и списком изменений.",
-      "Рабочий день для воды: фиксированное начало или запуск приложения.",
-      "Распределение объёма бутылки до конца рабочего дня.",
-      "Необязательный дневной лимит и напоминание наполнить бутылку.",
-      "Прогноз времени, когда закончится бутылка или будет выпита норма.",
-      "Квадратная обводка статуса, уменьшающаяся во время практики.",
-      "Туториал по цветам статусов.",
-      "Три тёмные темы, blur и mask-затухание при прокрутке.",
-      "Плавное закрытие модальных окон."
-    ]
+    changes: {
+      ru: [
+        "Проверка обновлений при запуске и вручную.",
+        "Окно обновления с версией и списком изменений.",
+        "Рабочий день для воды: фиксированное начало или запуск приложения.",
+        "Распределение объёма бутылки до конца рабочего дня.",
+        "Необязательный дневной лимит и напоминание наполнить бутылку.",
+        "Прогноз времени, когда закончится бутылка или будет выпита норма.",
+        "Квадратная обводка статуса, уменьшающаяся во время практики.",
+        "Туториал по цветам статусов.",
+        "Три тёмные темы, blur и mask-затухание при прокрутке.",
+        "Плавное закрытие модальных окон."
+      ],
+      en: [
+        "Update checks on startup and on demand.",
+        "Update dialog with version and release notes.",
+        "Water workday: fixed start or app launch.",
+        "Bottle volume spread across the workday.",
+        "Optional daily limit and refill reminders.",
+        "Estimated finish time for the bottle or daily goal.",
+        "Square status outline that shrinks during practice.",
+        "Guide to status colors.",
+        "Three dark themes, blur and scroll mask fade.",
+        "Smooth modal closing."
+      ]
+    }
   },
   {
     version: "0.1.0",
     date: "06.12.2026",
-    changes: [
-      "Первый публичный релиз для Windows x64.",
-      "Таймеры воды, разминки и отдыха глаз.",
-      "Нативные уведомления, звук, трей и always-on-top.",
-      "Пауза, snooze и сохранение настроек."
-    ]
+    changes: {
+      ru: [
+        "Первый публичный релиз для Windows x64.",
+        "Таймеры воды, разминки и отдыха глаз.",
+        "Нативные уведомления, звук, трей и always-on-top.",
+        "Пауза, snooze и сохранение настроек."
+      ],
+      en: [
+        "First public release for Windows x64.",
+        "Water, stretch and eye-rest timers.",
+        "Native notifications, sound, tray and always-on-top.",
+        "Pause, snooze and saved settings."
+      ]
+    }
   }
 ];

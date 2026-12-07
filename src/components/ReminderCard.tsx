@@ -1,3 +1,12 @@
+import type { CSSProperties } from "react";
+
+import {
+  formatClock,
+  formatShortDate,
+  formatVolume,
+  useI18n,
+  type TranslationKey
+} from "../i18n";
 import type { ReminderState, WaterPlan } from "../types";
 import {
   CheckIcon,
@@ -25,17 +34,17 @@ interface ReminderCardProps {
   onCompleteActivity: () => void;
 }
 
-const HINTS: Record<ReminderState["kind"], string> = {
-  water: "Порция воды и короткая пауза",
-  stretch: "Две минуты движения",
-  eyes: "Двадцать секунд вдаль"
+const HINTS: Record<ReminderState["kind"], TranslationKey> = {
+  water: "hint.water",
+  stretch: "hint.stretch",
+  eyes: "hint.eyes"
 };
 
-const STATUS_ARIA: Record<ReminderState["status"], string> = {
-  active: "активен",
-  snoozed: "отложен",
-  paused: "на паузе",
-  disabled: "выключен"
+const STATUS_ARIA: Record<ReminderState["status"], TranslationKey> = {
+  active: "status.active",
+  snoozed: "status.snoozed",
+  paused: "status.paused",
+  disabled: "status.disabled"
 };
 
 export function ReminderCard({
@@ -52,8 +61,11 @@ export function ReminderCard({
   onSnooze,
   onCompleteActivity
 }: ReminderCardProps) {
+  const { t, language } = useI18n();
   const activity =
-    reminder.activity && activityRemainingSeconds !== null && activityRemainingSeconds > 0
+    reminder.activity &&
+    activityRemainingSeconds !== null &&
+    activityRemainingSeconds > 0
       ? reminder.activity
       : null;
   const active = reminder.enabled;
@@ -66,11 +78,15 @@ export function ReminderCard({
 
   const displaySeconds = activity ? activityRemainingSeconds : remainingSeconds;
   const timingLabel = activity
-    ? "Практика идёт"
+    ? t("status.practice")
     : reminder.status === "snoozed" && reminder.snoozedUntil
-      ? `До ${formatClock(reminder.snoozedUntil)}`
+      ? t("status.until", {
+          time: formatClock(reminder.snoozedUntil, language)
+        })
       : reminder.status === "active" && reminder.nextDueAt
-        ? `До ${formatClock(reminder.nextDueAt)}`
+        ? t("status.until", {
+            time: formatClock(reminder.nextDueAt, language)
+          })
         : "";
 
   const activityProgress =
@@ -81,11 +97,20 @@ export function ReminderCard({
         )
       : 1;
   const ringOffset = 100 * (1 - activityProgress);
+  const nearing =
+    !activity &&
+    active &&
+    reminder.status === "active" &&
+    !globallyPaused &&
+    displaySeconds !== null &&
+    displaySeconds > 0 &&
+    displaySeconds <= 60;
+  const pulse = nearing ? (60 - displaySeconds) / 60 : 0;
 
   return (
     <article
       className={`reminder-row kind-${reminder.kind} status-${reminder.status} ${active ? "" : "is-disabled"}`}
-      aria-label={`${reminder.label}: ${STATUS_ARIA[reminder.status]}`}
+      aria-label={`${reminder.label}: ${t(STATUS_ARIA[reminder.status])}`}
     >
       <div className="reminder-head">
         <span className="kind-icon-wrap">
@@ -116,21 +141,30 @@ export function ReminderCard({
         <div className="kind-copy">
           <h2>{reminder.label}</h2>
           <p>
-            {HINTS[reminder.kind]}
+            {t(HINTS[reminder.kind])}
             {reminder.kind === "water"
-              ? waterPlan
-                ? ` · примерно каждые ${waterPlan.intervalMinutes} мин`
-                : " · по рабочему дню"
-              : ` · каждые ${reminder.intervalMinutes} мин`}
+              ? waterPlan && waterPlan.intervalMinutes > 0
+                ? ` · ${t("interval.approx", {
+                    minutes: waterPlan.intervalMinutes
+                  })}`
+                : ` · ${t("interval.workday")}`
+              : ` · ${t("interval.every", {
+                  minutes: reminder.intervalMinutes
+                })}`}
           </p>
         </div>
-        <label className="switch" title={reminder.enabled ? "Выключить" : "Включить"}>
+        <label
+          className="switch"
+          title={
+            reminder.enabled ? t("action.disable") : t("action.enable")
+          }
+        >
           <input
             type="checkbox"
             checked={reminder.enabled}
             disabled={busy}
             onChange={(event) => onToggle(event.currentTarget.checked)}
-            aria-label={`Включить напоминание «${reminder.label}»`}
+            aria-label={t("action.enableAria", { label: reminder.label })}
           />
           <span className="switch-track" aria-hidden="true">
             <span className="switch-thumb" />
@@ -140,7 +174,14 @@ export function ReminderCard({
 
       <div className={`reminder-main ${activity ? "is-active" : ""}`}>
         <div className="timer">
-          <span className="timer-value">
+          <span
+            className={`timer-value ${nearing ? "is-nearing" : ""}`}
+            style={
+              nearing
+                ? ({ "--pulse": pulse.toFixed(3) } as CSSProperties)
+                : undefined
+            }
+          >
             {active ? formatRemaining(displaySeconds) : "—"}
           </span>
           {timingLabel && <span className="timer-caption">{timingLabel}</span>}
@@ -151,12 +192,16 @@ export function ReminderCard({
         <div className="water-plan">
           <span>
             {waterPlan.targetMl > waterPlan.bottleVolumeMl
-              ? `Цель ${formatLiters(waterPlan.targetMl)}`
-              : `Бутылка ${formatLiters(waterPlan.bottleVolumeMl)}`}{" "}
-            · выпито {waterPlan.consumedMl} мл
+              ? t("water.goal", {
+                  amount: formatVolume(waterPlan.targetMl, language)
+                })
+              : t("water.bottle", {
+                  amount: formatVolume(waterPlan.bottleVolumeMl, language)
+                })}{" "}
+            · {t("water.consumed", { ml: waterPlan.consumedMl })}
           </span>
           <span className={waterPlan.refillDue ? "needs-refill" : ""}>
-            {waterPlanStatus(waterPlan)}
+            {waterPlanStatus(waterPlan, language, t)}
           </span>
         </div>
       )}
@@ -164,8 +209,10 @@ export function ReminderCard({
       {activity && (
         <div className="activity">
           <div className="activity-topline">
-            <span className="activity-label">Практика</span>
-            <span className="activity-time">{formatRemaining(activityRemainingSeconds)}</span>
+            <span className="activity-label">{t("practice.label")}</span>
+            <span className="activity-time">
+              {formatRemaining(activityRemainingSeconds)}
+            </span>
           </div>
           <p>{activity.instruction}</p>
           <button
@@ -175,7 +222,7 @@ export function ReminderCard({
             onClick={onCompleteActivity}
           >
             <CheckIcon size={15} />
-            Готово
+            {t("practice.done")}
           </button>
         </div>
       )}
@@ -188,22 +235,28 @@ export function ReminderCard({
           onClick={onPauseToggle}
           title={
             individuallyPaused
-              ? "Продолжить таймер"
+              ? t("action.resumeTimer")
               : globallyPaused
-                ? "Сначала снимите общую паузу"
-                : "Поставить на паузу, сохранив время"
+                ? t("action.globalPauseFirst")
+                : t("action.pauseTimer")
           }
-          aria-label={individuallyPaused ? "Продолжить таймер" : "Поставить на паузу"}
+          aria-label={
+            individuallyPaused ? t("aria.resumeTimer") : t("aria.pauseTimer")
+          }
         >
-          {individuallyPaused ? <PlayIcon size={16} /> : <PauseIcon size={16} />}
+          {individuallyPaused ? (
+            <PlayIcon size={16} />
+          ) : (
+            <PauseIcon size={16} />
+          )}
         </button>
         <button
           type="button"
           className="icon-action"
           disabled={busy || !active}
           onClick={onReset}
-          title="Сбросить таймер"
-          aria-label="Сбросить таймер"
+          title={t("action.resetTimer")}
+          aria-label={t("action.resetTimer")}
         >
           <ResetIcon size={16} />
         </button>
@@ -214,7 +267,7 @@ export function ReminderCard({
           onClick={onSnooze}
         >
           <ClockIcon size={15} />
-          Отложить {snoozeMinutes} мин
+          {t("action.snooze", { minutes: snoozeMinutes })}
         </button>
       </div>
     </article>
@@ -248,51 +301,44 @@ function formatRemaining(seconds: number | null): string {
   return `${pad(minutes)}:${pad(rest)}`;
 }
 
-function formatClock(timestamp: number): string {
-  return new Intl.DateTimeFormat("ru-RU", {
-    hour: "2-digit",
-    minute: "2-digit"
-  }).format(new Date(timestamp));
-}
-
-function formatLiters(milliliters: number): string {
-  if (milliliters % 1000 === 0) {
-    return `${milliliters / 1000} л`;
-  }
-  return `${(milliliters / 1000).toFixed(2).replace(/0$/, "").replace(".", ",")} л`;
-}
-
-function waterPlanStatus(plan: WaterPlan): string {
+function waterPlanStatus(
+  plan: WaterPlan,
+  language: "ru" | "en",
+  t: (key: TranslationKey, vars?: Record<string, string | number>) => string
+): string {
   if (plan.refillDue) {
-    return "Пора наполнить бутылку";
+    return t("water.refillDue");
   }
   if (plan.finished) {
-    return "Норма воды выполнена";
+    return t("water.finished");
   }
 
-  const finish = new Date(plan.estimatedFinishAt);
-  const time = formatClock(plan.estimatedFinishAt);
+  const time = formatClock(plan.estimatedFinishAt, language);
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
 
   if (plan.finishesToday) {
-    return `Осталось ${plan.remainingMl} мл · до ${time}`;
+    return t("water.remainingToday", { ml: plan.remainingMl, time });
   }
 
+  const finish = new Date(plan.estimatedFinishAt);
   const sameAsTomorrow =
     finish.getDate() === tomorrow.getDate() &&
     finish.getMonth() === tomorrow.getMonth() &&
     finish.getFullYear() === tomorrow.getFullYear();
 
   if (sameAsTomorrow) {
-    return `Осталось ${plan.remainingMl} мл · завтра до ${time}`;
+    return t("water.remainingTomorrow", {
+      ml: plan.remainingMl,
+      time
+    });
   }
 
-  const date = new Intl.DateTimeFormat("ru-RU", {
-    day: "2-digit",
-    month: "2-digit"
-  }).format(finish);
-  return `Осталось ${plan.remainingMl} мл · ${date} до ${time}`;
+  return t("water.remainingDate", {
+    ml: plan.remainingMl,
+    date: formatShortDate(plan.estimatedFinishAt, language),
+    time
+  });
 }
 
 function pad(value: number): string {

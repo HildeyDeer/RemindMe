@@ -48,7 +48,7 @@ pub async fn run_ticker(core: Arc<AppCore>, cancel: CancellationToken) {
     loop {
         tokio::select! {
             () = cancel.cancelled() => return,
-            _ = ticker.tick() => core.emit_tick_if_visible(),
+            _ = ticker.tick() => core.on_ticker(),
         }
     }
 }

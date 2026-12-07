@@ -4,6 +4,7 @@ import { ChangelogDialog } from "./components/ChangelogDialog";
 import { ReminderCard } from "./components/ReminderCard";
 import { ScrollRegion } from "./components/ScrollRegion";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { Toast } from "./components/Toast";
 import { Tutorial } from "./components/Tutorial";
 import { UpdateDialog } from "./components/UpdateDialog";
 import {
@@ -16,17 +17,31 @@ import {
 } from "./components/Icons";
 import { useAppState } from "./hooks/useAppState";
 import { useUpdateChecker } from "./hooks/useUpdateChecker";
+import { I18nProvider, useI18n } from "./i18n";
 import { openExternalUrl } from "./api";
 import { APP_VERSION } from "./version";
-import type { AppState, ReminderState } from "./types";
+import type { Language } from "./types";
+
+type AppModel = ReturnType<typeof useAppState>;
 
 export default function App() {
   const app = useAppState();
+  const language = app.state?.settings.language ?? "ru";
+
+  return (
+    <I18nProvider language={language}>
+      <AppView app={app} />
+    </I18nProvider>
+  );
+}
+
+function AppView({ app }: { app: AppModel }) {
+  const { t, language } = useI18n();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const tutorialInitialized = useRef(false);
-  const updater = useUpdateChecker(Boolean(app.state));
+  const updater = useUpdateChecker(Boolean(app.state), language);
   const colorTheme = app.state?.settings.colorTheme ?? "graphite";
 
   useEffect(() => {
@@ -52,7 +67,7 @@ export default function App() {
             <ClockIcon size={22} />
           </span>
           <h1>RemindMe</h1>
-          <p>Загружаем расписание</p>
+          <p>{t("app.loading")}</p>
           <div className="loading-bar" aria-hidden="true">
             <span />
           </div>
@@ -65,14 +80,14 @@ export default function App() {
     return (
       <main className="app-shell centered-state">
         <div className="loading-card">
-          <h1>Не удалось загрузить</h1>
-          <p>{app.error ?? "Бэкенд приложения недоступен."}</p>
+          <h1>{t("app.loadFailed")}</h1>
+          <p>{app.error ?? t("app.backendUnavailable")}</p>
           <button
             type="button"
             className="button button-primary"
             onClick={() => void app.refresh()}
           >
-            Повторить
+            {t("app.retry")}
           </button>
         </div>
       </main>
@@ -81,7 +96,18 @@ export default function App() {
 
   const state = app.state;
   const paused = state.settings.pausedAll;
-  const next = nextReminder(state);
+  const status = paused
+    ? t("app.statusPaused")
+    : state.reminders.some((item) => item.enabled)
+      ? ""
+      : t("app.statusAllDisabled");
+
+  function changeLanguage(next: Language) {
+    if (app.busy || next === state.settings.language) {
+      return;
+    }
+    void app.saveSettings({ ...state.settings, language: next });
+  }
 
   return (
     <main className="app-shell" aria-busy={app.busy}>
@@ -101,8 +127,26 @@ export default function App() {
             onClick={() => void (paused ? app.resumeAll() : app.pauseAll())}
           >
             {paused ? <PlayIcon size={15} /> : <PauseIcon size={15} />}
-            {paused ? "Продолжить" : "Пауза"}
+            {paused ? t("app.resume") : t("app.pause")}
           </button>
+          <div
+            className="language-switch"
+            role="group"
+            aria-label={t("app.languageAria")}
+          >
+            {(["ru", "en"] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={state.settings.language === code ? "is-active" : ""}
+                aria-pressed={state.settings.language === code}
+                disabled={app.busy}
+                onClick={() => changeLanguage(code)}
+              >
+                {code === "ru" ? t("app.languageRu") : t("app.languageEn")}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             className="icon-action"
@@ -111,17 +155,17 @@ export default function App() {
               app.clearError();
               setSettingsOpen(true);
             }}
-            aria-label="Открыть настройки"
-            title="Настройки"
+            aria-label={t("app.openSettings")}
+            title={t("app.settings")}
           >
             <SettingsIcon size={18} />
           </button>
         </div>
       </header>
 
-      <p className={`status-line ${paused ? "is-paused" : ""}`}>
-        {statusText(state, next, paused, app.remaining)}
-      </p>
+      {status && (
+        <p className={`status-line ${paused ? "is-paused" : ""}`}>{status}</p>
+      )}
 
       {app.error && (
         <div className="error-banner" role="alert">
@@ -130,7 +174,7 @@ export default function App() {
             type="button"
             className="icon-action"
             onClick={app.clearError}
-            aria-label="Скрыть сообщение об ошибке"
+            aria-label={t("app.hideError")}
           >
             <CloseIcon size={15} />
           </button>
@@ -138,7 +182,7 @@ export default function App() {
       )}
 
       <ScrollRegion className="content-scroll">
-        <section className="reminders" aria-label="Напоминания">
+        <section className="reminders" aria-label={t("app.remindersAria")}>
           {state.reminders.map((reminder) => (
             <ReminderCard
               key={reminder.kind}
@@ -172,27 +216,25 @@ export default function App() {
         </section>
 
         <footer className="footer">
-          <span>Закрытие окна скрывает приложение в трей.</span>
+          <span>{t("app.footerHint")}</span>
           <div className="footer-actions">
-            {updater.message && (
-              <span className="update-message">{updater.message}</span>
-            )}
             <button
               type="button"
               className="footer-link"
               disabled={updater.checking}
               onClick={updater.check}
             >
-              {updater.checking ? "Проверяю…" : "Проверить обновления"}
+              {updater.checking
+                ? t("app.checkingUpdates")
+                : t("app.checkUpdates")}
             </button>
             <button
               type="button"
               className="version-button"
               onClick={() => setChangelogOpen(true)}
-              aria-label={`Версия ${APP_VERSION} и история изменений`}
+              aria-label={t("app.versionAria", { version: APP_VERSION })}
             >
-              <InfoIcon size={13} />
-              v{APP_VERSION}
+              <InfoIcon size={13} />v{APP_VERSION}
             </button>
           </div>
         </footer>
@@ -242,58 +284,13 @@ export default function App() {
           }}
         />
       )}
+
+      <Toast
+        key={updater.message ?? "toast"}
+        message={updater.message}
+        tone={updater.messageTone}
+        onClose={updater.clearMessage}
+      />
     </main>
   );
-}
-
-function nextReminder(state: AppState): ReminderState | null {
-  let result: ReminderState | null = null;
-
-  for (const reminder of state.reminders) {
-    if (!reminder.enabled || reminder.nextDueAt === null) {
-      continue;
-    }
-    if (
-      result === null ||
-      reminder.nextDueAt < (result.nextDueAt ?? Number.MAX_SAFE_INTEGER)
-    ) {
-      result = reminder;
-    }
-  }
-
-  return result;
-}
-
-function statusText(
-  state: AppState,
-  next: ReminderState | null,
-  paused: boolean,
-  remaining: Record<ReminderState["kind"], number | null>
-): string {
-  if (paused) {
-    return "Общая пауза. Оставшееся время сохранено.";
-  }
-
-  if (next) {
-    const seconds = remaining[next.kind] ?? next.remainingSeconds;
-    const suffix = seconds === null ? "" : ` · ${formatRemaining(seconds)}`;
-    return `Следующее: ${next.label}${suffix}`;
-  }
-
-  const anyEnabled = state.reminders.some((item) => item.enabled);
-  if (!anyEnabled) {
-    return "Все напоминания выключены.";
-  }
-  return "Все таймеры приостановлены.";
-}
-
-function formatRemaining(seconds: number): string {
-  const safe = Math.max(0, Math.floor(seconds));
-  const minutes = Math.floor(safe / 60);
-  const rest = safe % 60;
-  return `${pad(minutes)}:${pad(rest)}`;
-}
-
-function pad(value: number): string {
-  return value.toString().padStart(2, "0");
 }

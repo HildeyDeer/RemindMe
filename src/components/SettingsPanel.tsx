@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import {
+  formatVolume,
+  sipWord,
+  useI18n,
+  type TranslationKey
+} from "../i18n";
 import type { ColorTheme, ReminderKind, Settings } from "../types";
 import { REMINDER_KINDS } from "../types";
 import {
@@ -11,6 +17,7 @@ import {
   WaterIcon
 } from "./Icons";
 import { ScrollRegion } from "./ScrollRegion";
+import { SelectMenu } from "./SelectMenu";
 
 interface SettingsPanelProps {
   settings: Settings;
@@ -44,41 +51,29 @@ const MAX_SNOOZE = 1_440;
 const MIN_BOTTLE = 250;
 const MAX_BOTTLE = 2_000;
 
-const REMINDER_NAMES: Record<ReminderKind, string> = {
-  water: "Вода",
-  stretch: "Разминка",
-  eyes: "Глаза"
+const REMINDER_NAMES: Record<ReminderKind, TranslationKey> = {
+  water: "reminder.water",
+  stretch: "reminder.stretch",
+  eyes: "reminder.eyes"
 };
 
-const REMINDER_HINTS: Record<ReminderKind, string> = {
-  water: "Объём бутылки распределяется по рабочему дню",
-  stretch: "2 минуты движения каждые 45 минут",
-  eyes: "20 секунд вдаль каждые 20 минут"
+const REMINDER_HINTS: Record<ReminderKind, TranslationKey> = {
+  water: "settings.waterHint",
+  stretch: "settings.stretchHint",
+  eyes: "settings.eyesHint"
 };
 
-const BOTTLE_OPTIONS = [
-  { value: 350, label: "0,35 л" },
-  { value: 500, label: "0,5 л" },
-  { value: 750, label: "0,75 л" },
-  { value: 1_000, label: "1 л" },
-  { value: 1_500, label: "1,5 л" },
-  { value: 2_000, label: "2 л" }
-];
+const BOTTLE_VALUES = [350, 500, 750, 1_000, 1_500, 2_000];
 
-const DAILY_LIMIT_OPTIONS = [
-  { value: 0, label: "Без лимита" },
-  { value: 1_000, label: "1 л" },
-  { value: 1_500, label: "1,5 л" },
-  { value: 2_000, label: "2 л" },
-  { value: 2_500, label: "2,5 л" },
-  { value: 3_000, label: "3 л" }
-];
+const DAILY_LIMIT_VALUES = [0, 1_000, 1_500, 2_000, 2_500, 3_000];
 
-const THEMES: Array<{ value: ColorTheme; label: string }> = [
-  { value: "graphite", label: "Графит" },
-  { value: "forest", label: "Хвоя" },
-  { value: "plum", label: "Слива" }
-];
+const THEMES: ColorTheme[] = ["graphite", "forest", "plum"];
+
+const THEME_KEYS: Record<ColorTheme, TranslationKey> = {
+  graphite: "theme.graphite",
+  forest: "theme.forest",
+  plum: "theme.plum"
+};
 
 export function SettingsPanel({
   settings,
@@ -88,6 +83,7 @@ export function SettingsPanel({
   onOpenTutorial,
   onSave
 }: SettingsPanelProps) {
+  const { t, language } = useI18n();
   const [draft, setDraft] = useState<Settings>(() => cloneSettings(settings));
   const [errors, setErrors] = useState<FormErrors>(EMPTY_ERRORS);
   const [saving, setSaving] = useState(false);
@@ -125,7 +121,15 @@ export function SettingsPanel({
   const disabled = busy || saving || closing;
   const portion = waterPortionMl(draft.bottleVolumeMl);
   const sips = waterSipCount(portion);
-  const sipsLabel = pluralize(sips, "глоток", "глотка", "глотков");
+  const sipsLabel = sipWord(language, sips, t);
+  const bottleOptions = BOTTLE_VALUES.map((value) => ({
+    value,
+    label: formatVolume(value, language)
+  }));
+  const dailyLimitOptions = DAILY_LIMIT_VALUES.map((value) => ({
+    value,
+    label: value === 0 ? t("settings.noLimit") : formatVolume(value, language)
+  }));
 
   function beginClose(force = false, after?: () => void) {
     if (closedRef.current || (!force && (busy || saving))) {
@@ -223,7 +227,7 @@ export function SettingsPanel({
       return;
     }
 
-    const nextErrors = validate(draft);
+    const nextErrors = validate(draft, t);
     setErrors(nextErrors);
     if (hasErrors(nextErrors)) {
       return;
@@ -262,13 +266,13 @@ export function SettingsPanel({
         aria-labelledby="settings-title"
       >
         <header className="settings-header">
-          <h2 id="settings-title">Настройки</h2>
+          <h2 id="settings-title">{t("settings.title")}</h2>
           <button
             type="button"
             className="icon-action"
             onClick={() => beginClose()}
             disabled={busy || saving}
-            aria-label="Закрыть настройки"
+            aria-label={t("settings.close")}
           >
             <CloseIcon size={18} />
           </button>
@@ -282,39 +286,40 @@ export function SettingsPanel({
             noValidate
           >
             <div className="theme-picker">
-              <span className="theme-picker-label">Тема</span>
-              <div className="theme-options" role="radiogroup" aria-label="Цветовая тема">
+              <span className="theme-picker-label">{t("settings.theme")}</span>
+              <div
+                className="theme-options"
+                role="radiogroup"
+                aria-label={t("settings.themeAria")}
+              >
                 {THEMES.map((theme) => (
                   <button
-                    key={theme.value}
+                    key={theme}
                     type="button"
                     className="theme-option"
-                    data-swatch={theme.value}
-                    aria-pressed={draft.colorTheme === theme.value}
+                    data-swatch={theme}
+                    aria-pressed={draft.colorTheme === theme}
                     disabled={disabled}
-                    onClick={() => setColorTheme(theme.value)}
+                    onClick={() => setColorTheme(theme)}
                   >
                     <span className="theme-swatch" aria-hidden="true" />
-                    <span>{theme.label}</span>
+                    <span>{t(THEME_KEYS[theme])}</span>
                   </button>
                 ))}
               </div>
             </div>
 
             <section className="settings-section">
-            <h3>Напоминания</h3>
-            <p className="section-hint">
-              Интервалы и практики — общие ориентиры, а не персональная
-              медицинская рекомендация.
-            </p>
+            <h3>{t("settings.reminders")}</h3>
+            <p className="section-hint">{t("settings.remindersHint")}</p>
 
             {REMINDER_KINDS.map((kind) => (
               <div className="setting-reminder" key={kind}>
                 <div className="setting-reminder-head">
                   <span className="settings-kind-icon">{kindIcon(kind)}</span>
                   <label className="setting-switch-label">
-                    <span>{REMINDER_NAMES[kind]}</span>
-                    <small>{REMINDER_HINTS[kind]}</small>
+                    <span>{t(REMINDER_NAMES[kind])}</span>
+                    <small>{t(REMINDER_HINTS[kind])}</small>
                   </label>
                   <label className="switch">
                     <input
@@ -324,7 +329,9 @@ export function SettingsPanel({
                       onChange={(event) =>
                         setReminderEnabled(kind, event.currentTarget.checked)
                       }
-                      aria-label={`Включить: ${REMINDER_NAMES[kind]}`}
+                      aria-label={t("settings.enableAria", {
+                        label: t(REMINDER_NAMES[kind])
+                      })}
                     />
                     <span className="switch-track" aria-hidden="true">
                       <span className="switch-thumb" />
@@ -334,7 +341,9 @@ export function SettingsPanel({
 
                 {kind !== "water" && (
                   <div className="interval-row">
-                    <label htmlFor={`interval-${kind}`}>Интервал</label>
+                    <label htmlFor={`interval-${kind}`}>
+                      {t("settings.interval")}
+                    </label>
                     <div className="number-field">
                       <input
                         id={`interval-${kind}`}
@@ -352,7 +361,7 @@ export function SettingsPanel({
                         }
                         aria-invalid={errors[kind] !== null}
                       />
-                      <span>мин</span>
+                      <span>{t("common.minShort")}</span>
                     </div>
                   </div>
                 )}
@@ -360,46 +369,46 @@ export function SettingsPanel({
                 {kind === "water" && (
                   <div className="bottle-settings">
                     <div className="bottle-settings-head">
-                      <label htmlFor="bottle-volume">
+                      <label id="bottle-volume-label">
                         <BottleIcon size={15} />
-                        Бутылка
+                        {t("settings.bottle")}
                       </label>
-                      <select
-                        id="bottle-volume"
+                      <SelectMenu
+                        ariaLabel={t("settings.bottleAria")}
                         value={draft.bottleVolumeMl}
+                        options={bottleOptions}
                         disabled={disabled}
-                        onChange={(event) =>
-                          setBottleVolume(Number(event.currentTarget.value))
-                        }
-                      >
-                        {BOTTLE_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setBottleVolume}
+                      />
                     </div>
                     <p className="bottle-hint">
-                      Порция: {portion} мл · примерно {sips} {sipsLabel}
+                      {t("settings.portion", {
+                        ml: portion,
+                        count: sips,
+                        word: sipsLabel
+                      })}
                     </p>
 
                     <div className="workday-row">
-                      <label htmlFor="workday-start-mode">Начало</label>
+                      <label>{t("settings.start")}</label>
                       <div className="workday-controls">
-                        <select
-                          id="workday-start-mode"
+                        <SelectMenu
+                          ariaLabel={t("settings.start")}
+                          className="workday-mode"
                           value={draft.workdayStartMode}
+                          options={[
+                            {
+                              value: "fixed",
+                              label: t("settings.startFixed")
+                            },
+                            {
+                              value: "appStart",
+                              label: t("settings.startApp")
+                            }
+                          ]}
                           disabled={disabled}
-                          onChange={(event) =>
-                            setWorkdayStartMode(
-                              event.currentTarget
-                                .value as Settings["workdayStartMode"]
-                            )
-                          }
-                        >
-                          <option value="fixed">в определённое время</option>
-                          <option value="appStart">с запуска приложения</option>
-                        </select>
+                          onChange={setWorkdayStartMode}
+                        />
                         <input
                           type="time"
                           value={minutesToTime(draft.workdayStartMinutes)}
@@ -412,13 +421,13 @@ export function SettingsPanel({
                               event.currentTarget.value
                             )
                           }
-                          aria-label="Время начала рабочего дня"
+                          aria-label={t("settings.startAria")}
                         />
                       </div>
                     </div>
 
                     <div className="workday-row">
-                      <label htmlFor="workday-end">Конец</label>
+                      <label htmlFor="workday-end">{t("settings.end")}</label>
                       <input
                         id="workday-end"
                         type="time"
@@ -430,32 +439,25 @@ export function SettingsPanel({
                             event.currentTarget.value
                           )
                         }
-                        aria-label="Время окончания рабочего дня"
+                        aria-label={t("settings.endAria")}
                       />
                     </div>
 
                     <div className="workday-row">
-                      <label htmlFor="daily-water-limit">Дневной лимит</label>
-                      <select
-                        id="daily-water-limit"
+                      <label>{t("settings.dailyLimit")}</label>
+                      <SelectMenu
+                        ariaLabel={t("settings.limitAria")}
                         value={draft.dailyWaterLimitMl ?? 0}
+                        options={dailyLimitOptions}
                         disabled={disabled}
-                        onChange={(event) =>
-                          setDailyLimit(Number(event.currentTarget.value))
-                        }
-                      >
-                        {DAILY_LIMIT_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setDailyLimit}
+                      />
                     </div>
 
                     <p className="bottle-explanation">
                       {draft.dailyWaterLimitMl === null
-                        ? "Без лимита: объём бутылки растянется до конца рабочего дня."
-                        : "С лимитом: приложение будет напоминать наполнить бутылку, пока не выполнена дневная цель."}
+                        ? t("settings.noLimitExplanation")
+                        : t("settings.limitExplanation")}
                     </p>
                   </div>
                 )}
@@ -480,12 +482,12 @@ export function SettingsPanel({
           </section>
 
           <section className="settings-section">
-            <h3>Поведение</h3>
+            <h3>{t("settings.behavior")}</h3>
 
             <label className="setting-row">
               <span>
-                <strong>Окно поверх других</strong>
-                <small>Оставлять RemindMe поверх остальных окон</small>
+                <strong>{t("settings.alwaysOnTop")}</strong>
+                <small>{t("settings.alwaysOnTopHint")}</small>
               </span>
               <span className="switch">
                 <input
@@ -504,8 +506,8 @@ export function SettingsPanel({
 
             <label className="setting-row">
               <span>
-                <strong>Системные уведомления</strong>
-                <small>Нативные уведомления Windows, macOS и Linux</small>
+                <strong>{t("settings.nativeNotifications")}</strong>
+                <small>{t("settings.nativeNotificationsHint")}</small>
               </span>
               <span className="switch">
                 <input
@@ -528,9 +530,9 @@ export function SettingsPanel({
             <label className="setting-row">
               <span>
                 <strong>
-                  <VolumeIcon size={15} /> Звук
+                  <VolumeIcon size={15} /> {t("settings.sound")}
                 </strong>
-                <small>Короткий сигнал вместе с напоминанием</small>
+                <small>{t("settings.soundHint")}</small>
               </span>
               <span className="switch">
                 <input
@@ -549,8 +551,8 @@ export function SettingsPanel({
 
             <label className="setting-row">
               <span>
-                <strong>Показывать окно</strong>
-                <small>Поднимать RemindMe при срабатывании</small>
+                <strong>{t("settings.showWindow")}</strong>
+                <small>{t("settings.showWindowHint")}</small>
               </span>
               <span className="switch">
                 <input
@@ -572,8 +574,8 @@ export function SettingsPanel({
 
             <label className="setting-row">
               <span>
-                <strong>Запускать свёрнутым</strong>
-                <small>Применится при следующем запуске</small>
+                <strong>{t("settings.startMinimized")}</strong>
+                <small>{t("settings.startMinimizedHint")}</small>
               </span>
               <span className="switch">
                 <input
@@ -592,8 +594,8 @@ export function SettingsPanel({
 
             <label className="setting-row">
               <span>
-                <strong>Обучение при запуске</strong>
-                <small>Показывать короткий тур после старта приложения</small>
+                <strong>{t("settings.tutorialOnStart")}</strong>
+                <small>{t("settings.tutorialOnStartHint")}</small>
               </span>
               <span className="switch">
                 <input
@@ -615,8 +617,8 @@ export function SettingsPanel({
 
             <div className="setting-row setting-action-row">
               <span>
-                <strong>Обучение</strong>
-                <small>Посмотреть подсказки ещё раз</small>
+                <strong>{t("settings.tutorial")}</strong>
+                <small>{t("settings.tutorialHint")}</small>
               </span>
               <button
                 type="button"
@@ -629,14 +631,14 @@ export function SettingsPanel({
                   })
                 }
               >
-                Открыть
+                {t("settings.open")}
               </button>
             </div>
 
             <div className="snooze-row">
               <label htmlFor="snooze-minutes">
-                <strong>Отложить по умолчанию</strong>
-                <small>Сколько минут ждать после кнопки «Отложить»</small>
+                <strong>{t("settings.snoozeDefault")}</strong>
+                <small>{t("settings.snoozeHint")}</small>
               </label>
               <div className="number-field">
                 <input
@@ -652,7 +654,7 @@ export function SettingsPanel({
                   }
                   aria-invalid={errors.snoozeMinutes !== null}
                 />
-                <span>мин</span>
+                <span>{t("common.minShort")}</span>
               </div>
             </div>
             {errors.snoozeMinutes && (
@@ -662,11 +664,7 @@ export function SettingsPanel({
             )}
           </section>
 
-          <p className="settings-footnote">
-            Основа рекомендаций: правило 20–20–20 для глаз, регулярные
-            микроперерывы для движения и ориентир 200 мл воды за один подход.
-            Учитывайте своё состояние, нагрузку и рекомендации врача.
-          </p>
+          <p className="settings-footnote">{t("settings.footnote")}</p>
 
           {error && (
             <div className="settings-error" role="alert">
@@ -683,7 +681,7 @@ export function SettingsPanel({
             onClick={() => beginClose()}
             disabled={disabled}
           >
-            Отмена
+            {t("common.cancel")}
           </button>
           <button
             type="submit"
@@ -691,7 +689,7 @@ export function SettingsPanel({
             className="button button-primary"
             disabled={disabled}
           >
-            {saving ? "Сохраняем…" : "Сохранить"}
+            {saving ? t("common.saving") : t("common.save")}
           </button>
         </footer>
       </section>
@@ -766,22 +764,10 @@ function timeToMinutes(value: string): number | null {
   return hours * 60 + minutes;
 }
 
-function pluralize(
-  count: number,
-  one: string,
-  few: string,
-  many: string
-): string {
-  if (count % 10 === 1 && count % 100 !== 11) {
-    return one;
-  }
-  if ([2, 3, 4].includes(count % 10) && !(count % 100 >= 12 && count % 100 <= 14)) {
-    return few;
-  }
-  return many;
-}
-
-function validate(settings: Settings): FormErrors {
+function validate(
+  settings: Settings,
+  t: (key: TranslationKey, vars?: Record<string, string | number>) => string
+): FormErrors {
   const next: FormErrors = { ...EMPTY_ERRORS };
 
   for (const kind of REMINDER_KINDS) {
@@ -791,7 +777,10 @@ function validate(settings: Settings): FormErrors {
       minutes < MIN_INTERVAL ||
       minutes > MAX_INTERVAL
     ) {
-      next[kind] = `Укажите целое число от ${MIN_INTERVAL} до ${MAX_INTERVAL}`;
+      next[kind] = t("settings.errorInterval", {
+        min: MIN_INTERVAL,
+        max: MAX_INTERVAL
+      });
     }
   }
 
@@ -800,7 +789,10 @@ function validate(settings: Settings): FormErrors {
     settings.snoozeMinutes < MIN_SNOOZE ||
     settings.snoozeMinutes > MAX_SNOOZE
   ) {
-    next.snoozeMinutes = `Укажите целое число от ${MIN_SNOOZE} до ${MAX_SNOOZE}`;
+    next.snoozeMinutes = t("settings.errorSnooze", {
+      min: MIN_SNOOZE,
+      max: MAX_SNOOZE
+    });
   }
 
   if (
@@ -808,7 +800,10 @@ function validate(settings: Settings): FormErrors {
     settings.bottleVolumeMl < MIN_BOTTLE ||
     settings.bottleVolumeMl > MAX_BOTTLE
   ) {
-    next.bottleVolumeMl = `Объём должен быть от ${MIN_BOTTLE} до ${MAX_BOTTLE} мл`;
+    next.bottleVolumeMl = t("settings.errorBottle", {
+      min: MIN_BOTTLE,
+      max: MAX_BOTTLE
+    });
   }
 
   if (
@@ -821,14 +816,14 @@ function validate(settings: Settings): FormErrors {
     (settings.workdayStartMode === "fixed" &&
       settings.workdayEndMinutes <= settings.workdayStartMinutes)
   ) {
-    next.workday = "Конец рабочего дня должен быть позже начала";
+    next.workday = t("settings.errorWorkday");
   }
 
   if (
     settings.dailyWaterLimitMl !== null &&
     (settings.dailyWaterLimitMl < 100 || settings.dailyWaterLimitMl > 10_000)
   ) {
-    next.workday = "Дневной лимит должен быть от 100 до 10 000 мл";
+    next.workday = t("settings.errorLimit");
   }
 
   return next;

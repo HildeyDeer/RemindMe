@@ -17,6 +17,17 @@ interface GitHubRelease {
   assets: GitHubReleaseAsset[];
 }
 
+export type UpdateErrorCode = "rateLimited" | "httpError";
+
+export class UpdateCheckError extends Error {
+  constructor(
+    readonly code: UpdateErrorCode,
+    readonly status?: number
+  ) {
+    super(code);
+  }
+}
+
 export interface AvailableUpdate {
   currentVersion: string;
   version: string;
@@ -36,10 +47,9 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
   });
 
   if (!response.ok) {
-    throw new Error(
-      response.status === 403
-        ? "GitHub временно ограничил проверку обновлений"
-        : `GitHub вернул ошибку ${response.status}`
+    throw new UpdateCheckError(
+      response.status === 403 ? "rateLimited" : "httpError",
+      response.status
     );
   }
 

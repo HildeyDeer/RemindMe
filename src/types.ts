@@ -10,6 +10,8 @@ export type ColorTheme = "graphite" | "forest" | "plum";
 
 export type WorkdayStartMode = "appStart" | "fixed";
 
+export type Language = "ru" | "en";
+
 export interface ReminderConfig {
   enabled: boolean;
   intervalMinutes: number;
@@ -25,6 +27,7 @@ export interface Settings {
   showWindowOnReminder: boolean;
   soundEnabled: boolean;
   colorTheme: ColorTheme;
+  language: Language;
   showTutorialOnStart: boolean;
   snoozeMinutes: number;
   bottleVolumeMl: number;
