@@ -126,6 +126,26 @@ export function VolumeIcon(props: IconProps) {
   );
 }
 
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 10.5V16" />
+      <path d="M12 7.7h.01" />
+    </Icon>
+  );
+}
+
+export function DownloadIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 4v10" />
+      <path d="m8 10 4 4 4-4" />
+      <path d="M5 18.5h14" />
+    </Icon>
+  );
+}
+
 export function BottleIcon(props: IconProps) {
   return (
     <Icon {...props}>

@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use chrono::{Days, Local, NaiveDate, NaiveTime, TimeZone};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{
-    ReminderConfig, SettingsDto, MAX_INTERVAL_MINUTES, MAX_SNOOZE_MINUTES, MIN_INTERVAL_MINUTES,
-    MIN_SNOOZE_MINUTES,
+    ReminderConfig, SettingsDto, WorkdayStartMode, MAX_INTERVAL_MINUTES, MAX_SNOOZE_MINUTES,
+    MIN_INTERVAL_MINUTES, MIN_SNOOZE_MINUTES,
 };
 
 /// Короткие практики после сигнала. Длительности выбраны из общих
@@ -85,6 +86,272 @@ pub struct ActivitySession {
     pub ends_at_ms: i64,
     pub duration_seconds: u32,
     pub instruction: String,
+    pub water_portion_ml: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WaterPlan {
+    day: String,
+    started_at_ms: i64,
+    bottle_volume_ml: u32,
+    consumed_today_ml: u32,
+    bottle_consumed_ml: u32,
+    refill_due: bool,
+}
+
+impl WaterPlan {
+    fn new(settings: &SettingsDto, now_ms: i64) -> Self {
+        Self {
+            day: local_day_key(now_ms),
+            started_at_ms: workday_start_ms(settings, now_ms),
+            bottle_volume_ml: settings.bottle_volume_ml,
+            consumed_today_ml: 0,
+            bottle_consumed_ml: 0,
+            refill_due: false,
+        }
+    }
+
+    fn ensure_current(&mut self, settings: &SettingsDto, now_ms: i64) {
+        if self.bottle_volume_ml == 0 || self.day != local_day_key(now_ms) {
+            *self = Self::new(settings, now_ms);
+            return;
+        }
+        if settings.workday_start_mode == WorkdayStartMode::Fixed {
+            self.started_at_ms = workday_start_ms(settings, now_ms);
+        }
+        if self.started_at_ms == 0 {
+            self.started_at_ms = now_ms;
+        }
+        if self.bottle_volume_ml != settings.bottle_volume_ml {
+            self.bottle_volume_ml = settings.bottle_volume_ml;
+            self.bottle_consumed_ml = self.bottle_consumed_ml.min(self.bottle_volume_ml);
+        }
+        if self.consumed_today_ml >= target_ml(settings) {
+            self.refill_due = false;
+        }
+    }
+
+    fn remaining_target_ml(&self, settings: &SettingsDto) -> u32 {
+        target_ml(settings).saturating_sub(self.consumed_today_ml)
+    }
+
+    fn next_portion_ml(&self, settings: &SettingsDto) -> u32 {
+        water_portion_ml(settings.bottle_volume_ml).min(self.remaining_target_ml(settings))
+    }
+
+    fn ensure_portion_capacity(&mut self, settings: &SettingsDto, portion_ml: u32) {
+        if settings.daily_water_limit_ml.is_none() || self.refill_due {
+            return;
+        }
+        let bottle_left = self
+            .bottle_volume_ml
+            .saturating_sub(self.bottle_consumed_ml);
+        if bottle_left < portion_ml && self.consumed_today_ml < target_ml(settings) {
+            self.refill_due = true;
+        }
+    }
+
+    fn add_portion(&mut self, portion_ml: u32, settings: &SettingsDto, _now_ms: i64) {
+        let remaining = self.remaining_target_ml(settings);
+        let actual = portion_ml.min(remaining);
+        if actual == 0 {
+            return;
+        }
+
+        if settings.daily_water_limit_ml.is_some() {
+            if self.refill_due {
+                self.refill_due = false;
+                self.bottle_consumed_ml = 0;
+            }
+            self.bottle_consumed_ml = self
+                .bottle_consumed_ml
+                .saturating_add(actual)
+                .min(self.bottle_volume_ml);
+            if self.bottle_consumed_ml >= self.bottle_volume_ml
+                && self.consumed_today_ml + actual < target_ml(settings)
+            {
+                self.refill_due = true;
+            }
+        } else {
+            self.bottle_consumed_ml = self
+                .consumed_today_ml
+                .saturating_add(actual)
+                .min(self.bottle_volume_ml);
+        }
+
+        self.consumed_today_ml = self.consumed_today_ml.saturating_add(actual);
+        if self.consumed_today_ml >= target_ml(settings) {
+            self.refill_due = false;
+        }
+    }
+
+    fn next_due(&self, settings: &SettingsDto, now_ms: i64) -> i64 {
+        if self.remaining_target_ml(settings) == 0 {
+            return next_workday_start_ms(settings, now_ms);
+        }
+
+        let end = workday_end_ms(settings, now_ms);
+        if now_ms >= end {
+            return next_workday_start_ms(settings, now_ms);
+        }
+
+        let start = match settings.workday_start_mode {
+            WorkdayStartMode::Fixed => workday_start_ms(settings, now_ms),
+            WorkdayStartMode::AppStart => self.started_at_ms,
+        };
+        if now_ms < start {
+            return start;
+        }
+
+        let base_portion = water_portion_ml(settings.bottle_volume_ml).max(1);
+        let portions = self.remaining_target_ml(settings).div_ceil(base_portion);
+        let interval = ((end - now_ms) / i64::from(portions)).max(60_000);
+        (now_ms + interval).min(end)
+    }
+
+    fn dto(&self, settings: &SettingsDto, now_ms: i64) -> WaterPlanDto {
+        let bottle_volume_ml = settings.bottle_volume_ml;
+        let target_ml = target_ml(settings);
+        let remaining_ml = target_ml.saturating_sub(self.consumed_today_ml);
+        let base_portion = water_portion_ml(bottle_volume_ml).max(1);
+        let portion_ml = if remaining_ml > 0 {
+            base_portion.min(remaining_ml)
+        } else {
+            0
+        };
+        let end = workday_end_ms(settings, now_ms);
+        let start = match settings.workday_start_mode {
+            WorkdayStartMode::Fixed => workday_start_ms(settings, now_ms),
+            WorkdayStartMode::AppStart => self.started_at_ms,
+        };
+        let next_due_at = self.next_due(settings, now_ms);
+        let finished = remaining_ml == 0;
+        let interval_minutes = if remaining_ml == 0 || now_ms >= end {
+            0
+        } else {
+            let effective_start = now_ms.max(start);
+            let portions = remaining_ml.div_ceil(base_portion);
+            ((end - effective_start).max(0) / 60_000 / i64::from(portions)).max(1) as u32
+        };
+        let estimated_finish_at = if finished {
+            now_ms
+        } else if now_ms < end {
+            end
+        } else {
+            next_workday_end_ms(settings, now_ms)
+        };
+        let bottle_remaining_ml = if self.refill_due {
+            0
+        } else {
+            bottle_volume_ml.saturating_sub(self.bottle_consumed_ml)
+        };
+
+        WaterPlanDto {
+            bottle_volume_ml,
+            target_ml,
+            portion_ml,
+            consumed_ml: self.consumed_today_ml.min(target_ml),
+            remaining_ml,
+            bottle_remaining_ml,
+            portions_done: if self.consumed_today_ml == 0 {
+                0
+            } else {
+                self.consumed_today_ml.div_ceil(base_portion)
+            },
+            portions_total: target_ml.div_ceil(base_portion),
+            next_due_at,
+            interval_minutes,
+            workday_start_at: start,
+            workday_end_at: end,
+            estimated_finish_at,
+            finishes_today: finished || now_ms < end,
+            finished,
+            refill_due: self.refill_due,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WaterPlanDto {
+    pub bottle_volume_ml: u32,
+    pub target_ml: u32,
+    pub portion_ml: u32,
+    pub consumed_ml: u32,
+    pub remaining_ml: u32,
+    pub bottle_remaining_ml: u32,
+    pub portions_done: u32,
+    pub portions_total: u32,
+    pub next_due_at: i64,
+    pub interval_minutes: u32,
+    pub workday_start_at: i64,
+    pub workday_end_at: i64,
+    pub estimated_finish_at: i64,
+    pub finishes_today: bool,
+    pub finished: bool,
+    pub refill_due: bool,
+}
+
+fn target_ml(settings: &SettingsDto) -> u32 {
+    settings
+        .daily_water_limit_ml
+        .unwrap_or(settings.bottle_volume_ml)
+}
+
+fn local_day_key(timestamp_ms: i64) -> String {
+    local_datetime(timestamp_ms).format("%Y-%m-%d").to_string()
+}
+
+fn local_datetime(timestamp_ms: i64) -> chrono::DateTime<Local> {
+    Local
+        .timestamp_millis_opt(timestamp_ms)
+        .single()
+        .unwrap_or_else(Local::now)
+}
+
+fn local_ms_at(day: NaiveDate, minutes: u32) -> i64 {
+    if minutes >= 24 * 60 {
+        return local_ms_at(day + Days::new(1), 0);
+    }
+    let time = NaiveTime::from_num_seconds_from_midnight_opt(minutes * 60, 0)
+        .unwrap_or_else(|| NaiveTime::from_hms_opt(0, 0, 0).expect("valid midnight"));
+    Local
+        .from_local_datetime(&day.and_time(time))
+        .earliest()
+        .map(|value| value.timestamp_millis())
+        .unwrap_or_else(|| local_datetime(0).timestamp_millis())
+}
+
+fn workday_start_ms(settings: &SettingsDto, now_ms: i64) -> i64 {
+    match settings.workday_start_mode {
+        WorkdayStartMode::Fixed => local_ms_at(
+            local_datetime(now_ms).date_naive(),
+            settings.workday_start_minutes,
+        ),
+        WorkdayStartMode::AppStart => now_ms,
+    }
+}
+
+fn workday_end_ms(settings: &SettingsDto, now_ms: i64) -> i64 {
+    local_ms_at(
+        local_datetime(now_ms).date_naive(),
+        settings.workday_end_minutes,
+    )
+}
+
+fn next_workday_start_ms(settings: &SettingsDto, now_ms: i64) -> i64 {
+    local_ms_at(
+        local_datetime(now_ms).date_naive() + Days::new(1),
+        settings.workday_start_minutes,
+    )
+}
+
+fn next_workday_end_ms(settings: &SettingsDto, now_ms: i64) -> i64 {
+    local_ms_at(
+        local_datetime(now_ms).date_naive() + Days::new(1),
+        settings.workday_end_minutes,
+    )
 }
 
 #[derive(Debug, Clone)]
@@ -161,6 +428,7 @@ pub struct ReminderStateDto {
 pub struct AppStateDto {
     pub settings: SettingsDto,
     pub reminders: Vec<ReminderStateDto>,
+    pub water_plan: WaterPlanDto,
     pub server_time: i64,
     pub revision: u64,
 }
@@ -199,11 +467,24 @@ pub struct FireOutcome {
 pub struct RuntimeState {
     pub settings: SettingsDto,
     reminders: HashMap<ReminderKind, ReminderRuntime>,
+    water_plan: WaterPlan,
     revision: u64,
 }
 
 impl RuntimeState {
+    #[cfg(test)]
     pub fn new(settings: SettingsDto, now_ms: i64) -> Self {
+        Self::with_water_plan(settings, None, now_ms)
+    }
+
+    pub fn with_water_plan(
+        settings: SettingsDto,
+        water_plan: Option<WaterPlan>,
+        now_ms: i64,
+    ) -> Self {
+        let mut water_plan = water_plan.unwrap_or_else(|| WaterPlan::new(&settings, now_ms));
+        water_plan.ensure_current(&settings, now_ms);
+
         let mut reminders = HashMap::with_capacity(ReminderKind::ALL.len());
 
         for kind in ReminderKind::ALL {
@@ -217,9 +498,12 @@ impl RuntimeState {
                     reason: PauseReason::Global,
                 }
             } else {
-                ReminderPhase::Active {
-                    due_at_ms: now_ms.saturating_add(interval_ms(config.interval_minutes)),
-                }
+                let due_at_ms = if kind == ReminderKind::Water {
+                    water_plan.next_due(&settings, now_ms)
+                } else {
+                    now_ms.saturating_add(interval_ms(config.interval_minutes))
+                };
+                ReminderPhase::Active { due_at_ms }
             };
 
             reminders.insert(kind, ReminderRuntime::new(phase));
@@ -228,6 +512,7 @@ impl RuntimeState {
         Self {
             settings,
             reminders,
+            water_plan,
             revision: 1,
         }
     }
@@ -236,11 +521,29 @@ impl RuntimeState {
         &self.settings
     }
 
+    pub fn water_plan(&self) -> &WaterPlan {
+        &self.water_plan
+    }
+
+    #[cfg(test)]
+    pub fn ensure_water_day(&mut self, now_ms: i64) {
+        self.water_plan.ensure_current(&self.settings, now_ms);
+    }
+
     pub fn config(&self, kind: ReminderKind) -> &ReminderConfig {
         settings_config(&self.settings, kind)
     }
 
     pub fn reminder_message(&self, kind: ReminderKind) -> String {
+        if kind == ReminderKind::Water {
+            let portion = self.water_plan.next_portion_ml(&self.settings);
+            if self.water_plan.refill_due {
+                return "Пора наполнить бутылку и продолжить пить воду".to_string();
+            }
+            if portion == 0 {
+                return "Дневная норма воды выполнена".to_string();
+            }
+        }
         reminder_message(kind, &self.settings)
     }
 
@@ -250,10 +553,14 @@ impl RuntimeState {
             .copied()
             .map(|kind| self.reminder_dto(kind, now_ms))
             .collect();
+        let mut water_plan = self.water_plan.clone();
+        water_plan.ensure_current(&self.settings, now_ms);
+        let water_plan = water_plan.dto(&self.settings, now_ms);
 
         AppStateDto {
             settings: self.settings.clone(),
             reminders,
+            water_plan,
             server_time: now_ms,
             revision: self.revision,
         }
@@ -329,9 +636,24 @@ impl RuntimeState {
             return None;
         }
 
+        self.water_plan.ensure_current(&self.settings, now_ms);
+
         let interval = interval_ms(self.config(kind).interval_minutes);
         let activity_duration = kind.activity_duration_seconds();
-        let activity_instruction = activity_instruction(kind, &self.settings);
+        let water_portion =
+            (kind == ReminderKind::Water).then(|| self.water_plan.next_portion_ml(&self.settings));
+        if let Some(portion_ml) = water_portion {
+            self.water_plan
+                .ensure_portion_capacity(&self.settings, portion_ml);
+        }
+        let refill_due = kind == ReminderKind::Water && self.water_plan.refill_due;
+        let activity_instruction =
+            activity_instruction(kind, &self.settings, water_portion, refill_due);
+        let next_due_at = if kind == ReminderKind::Water {
+            self.water_plan.next_due(&self.settings, now_ms)
+        } else {
+            now_ms.saturating_add(interval)
+        };
         let runtime = self.reminders.get_mut(&kind)?;
 
         let due_at_ms = match runtime.phase {
@@ -343,7 +665,6 @@ impl RuntimeState {
             return None;
         }
 
-        let next_due_at = now_ms.saturating_add(interval);
         runtime.phase = ReminderPhase::Active {
             due_at_ms: next_due_at,
         };
@@ -352,6 +673,7 @@ impl RuntimeState {
             ends_at_ms: now_ms.saturating_add(i64::from(activity_duration) * 1_000),
             duration_seconds: activity_duration,
             instruction: activity_instruction,
+            water_portion_ml: water_portion,
         });
         self.revision = self.revision.wrapping_add(1);
 
@@ -492,6 +814,12 @@ impl RuntimeState {
         }
 
         let interval = interval_ms(self.config(kind).interval_minutes);
+        let due_at_ms = if kind == ReminderKind::Water && !self.settings.paused_all {
+            self.water_plan.ensure_current(&self.settings, now_ms);
+            self.water_plan.next_due(&self.settings, now_ms)
+        } else {
+            now_ms.saturating_add(interval)
+        };
         let phase = if self.settings.paused_all {
             ReminderPhase::Paused {
                 remaining_ms: interval,
@@ -499,9 +827,7 @@ impl RuntimeState {
                 reason: PauseReason::Global,
             }
         } else {
-            ReminderPhase::Active {
-                due_at_ms: now_ms.saturating_add(interval),
-            }
+            ReminderPhase::Active { due_at_ms }
         };
 
         let runtime = self
@@ -527,6 +853,12 @@ impl RuntimeState {
         }
 
         let interval = interval_ms(self.config(kind).interval_minutes);
+        let due_at_ms = if kind == ReminderKind::Water && enabled && !self.settings.paused_all {
+            self.water_plan.ensure_current(&self.settings, now_ms);
+            self.water_plan.next_due(&self.settings, now_ms)
+        } else {
+            now_ms.saturating_add(interval)
+        };
         let phase = if !enabled {
             ReminderPhase::Disabled
         } else if self.settings.paused_all {
@@ -536,9 +868,7 @@ impl RuntimeState {
                 reason: PauseReason::Global,
             }
         } else {
-            ReminderPhase::Active {
-                due_at_ms: now_ms.saturating_add(interval),
-            }
+            ReminderPhase::Active { due_at_ms }
         };
 
         config_mut(&mut self.settings, kind).enabled = enabled;
@@ -553,16 +883,39 @@ impl RuntimeState {
         Ok(())
     }
 
-    pub fn complete_activity(&mut self, kind: ReminderKind) -> Result<(), String> {
+    pub fn complete_activity(&mut self, kind: ReminderKind, now_ms: i64) -> Result<(), String> {
         let runtime = self
             .reminders
             .get_mut(&kind)
             .ok_or_else(|| "Напоминание не найдено".to_string())?;
+        let activity = runtime.activity.take();
 
-        if runtime.activity.take().is_some() {
+        if let Some(activity) = activity {
+            if kind == ReminderKind::Water {
+                if let Some(portion_ml) = activity.water_portion_ml {
+                    self.water_plan.ensure_current(&self.settings, now_ms);
+                    self.water_plan
+                        .add_portion(portion_ml, &self.settings, now_ms);
+                    self.replan_water(now_ms);
+                }
+            }
             self.revision = self.revision.wrapping_add(1);
         }
         Ok(())
+    }
+
+    fn replan_water(&mut self, now_ms: i64) {
+        if !self.config(ReminderKind::Water).enabled || self.settings.paused_all {
+            return;
+        }
+        self.water_plan.ensure_current(&self.settings, now_ms);
+        let due_at_ms = self.water_plan.next_due(&self.settings, now_ms);
+        if let Some(runtime) = self.reminders.get_mut(&ReminderKind::Water) {
+            if matches!(runtime.phase, ReminderPhase::Active { .. }) {
+                runtime.phase = ReminderPhase::Active { due_at_ms };
+                runtime.generation = runtime.generation.wrapping_add(1);
+            }
+        }
     }
 
     pub fn apply_settings(&mut self, new_settings: SettingsDto, now_ms: i64) -> Result<(), String> {
@@ -571,6 +924,12 @@ impl RuntimeState {
         let old_settings = self.settings.clone();
         let pause_transition = !old_settings.paused_all && new_settings.paused_all;
         let resume_transition = old_settings.paused_all && !new_settings.paused_all;
+        let water_pacing_changed = old_settings.bottle_volume_ml != new_settings.bottle_volume_ml
+            || old_settings.workday_start_mode != new_settings.workday_start_mode
+            || old_settings.workday_start_minutes != new_settings.workday_start_minutes
+            || old_settings.workday_end_minutes != new_settings.workday_end_minutes
+            || old_settings.daily_water_limit_ml != new_settings.daily_water_limit_ml
+            || old_settings.water != new_settings.water;
 
         for kind in ReminderKind::ALL {
             let old_config = config(&old_settings, kind);
@@ -609,6 +968,10 @@ impl RuntimeState {
             self.thaw_remaining(now_ms);
         }
 
+        self.water_plan.ensure_current(&self.settings, now_ms);
+        if water_pacing_changed {
+            self.replan_water(now_ms);
+        }
         self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
@@ -812,17 +1175,34 @@ pub fn reminder_message(kind: ReminderKind, settings: &SettingsDto) -> String {
     }
 }
 
-pub fn activity_instruction(kind: ReminderKind, settings: &SettingsDto) -> String {
+pub fn activity_instruction(
+    kind: ReminderKind,
+    settings: &SettingsDto,
+    water_portion_override: Option<u32>,
+    refill_due: bool,
+) -> String {
     match kind {
         ReminderKind::Water => {
             let bottle_volume_ml = settings.bottle_volume_ml.max(1);
-            let portion = water_portion_ml(bottle_volume_ml);
-            format!(
-                "Выпейте {} мл из бутылки {} — примерно {}. Пейте небольшими глотками.",
-                portion,
-                format_bottle_liters(bottle_volume_ml),
-                water_sip_label(portion)
-            )
+            let portion =
+                water_portion_override.unwrap_or_else(|| water_portion_ml(bottle_volume_ml));
+            if portion == 0 {
+                "Дневная норма воды выполнена. Дополнительная вода — по желанию.".to_string()
+            } else if refill_due {
+                format!(
+                    "Пора наполнить бутылку ({}). После этого выпейте {} мл — примерно {}.",
+                    format_bottle_liters(bottle_volume_ml),
+                    portion,
+                    water_sip_label(portion)
+                )
+            } else {
+                format!(
+                    "Выпейте {} мл из бутылки {} — примерно {}. Пейте небольшими глотками.",
+                    portion,
+                    format_bottle_liters(bottle_volume_ml),
+                    water_sip_label(portion)
+                )
+            }
         }
         ReminderKind::Stretch => {
             "Встаньте и подвигайтесь: шея, плечи, спина. Две минуты без экрана.".to_string()
@@ -935,10 +1315,8 @@ mod tests {
     #[test]
     fn initial_schedule_uses_health_based_defaults() {
         let state = state();
-        assert_eq!(
-            state.current_due_at(ReminderKind::Water),
-            Some(T0 + 60 * MINUTE)
-        );
+        let water_due = state.current_due_at(ReminderKind::Water).unwrap();
+        assert!(water_due > T0);
         assert_eq!(
             state.current_due_at(ReminderKind::Stretch),
             Some(T0 + 45 * MINUTE)
@@ -954,7 +1332,7 @@ mod tests {
 
         let fired = state.fire_if_due(ReminderKind::Water, due).unwrap();
         assert_eq!(fired.fired_at, due);
-        assert_eq!(fired.next_due_at, due + 60 * MINUTE);
+        assert!(fired.next_due_at > due);
 
         let water = water_state(&state, due);
         let activity = water.activity.unwrap();
@@ -969,7 +1347,7 @@ mod tests {
         assert!(state.fire_if_due(ReminderKind::Water, due).is_none());
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(due + 60 * MINUTE)
+            Some(fired.next_due_at)
         );
     }
 
@@ -977,13 +1355,13 @@ mod tests {
     fn activity_expires_without_touching_the_next_reminder() {
         let mut state = state();
         let due = state.current_due_at(ReminderKind::Water).unwrap();
-        state.fire_if_due(ReminderKind::Water, due).unwrap();
+        let fired = state.fire_if_due(ReminderKind::Water, due).unwrap();
 
         let water = water_state(&state, due + 61_000);
         assert!(water.activity.is_none());
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(due + 60 * MINUTE)
+            Some(fired.next_due_at)
         );
     }
 
@@ -1001,6 +1379,8 @@ mod tests {
     fn pause_resume_preserves_remaining_time() {
         let mut state = state();
         let pause_at = T0 + 10 * MINUTE;
+        let due_at = state.current_due_at(ReminderKind::Water).unwrap();
+        let remaining_ms = due_at - pause_at;
         state.pause_all(pause_at);
 
         assert!(state.settings().paused_all);
@@ -1009,14 +1389,17 @@ mod tests {
         let water = water_state(&state, pause_at);
         assert!(matches!(water.status, ReminderStatusDto::Paused));
         assert!(matches!(water.pause_reason, Some(PauseReasonDto::Global)));
-        assert_eq!(water.remaining_seconds, Some(50 * 60));
+        assert_eq!(
+            water.remaining_seconds,
+            Some((remaining_ms as u64).div_ceil(1_000))
+        );
 
         let resume_at = pause_at + 3 * 60 * MINUTE;
         state.resume_all(resume_at);
         assert!(!state.settings().paused_all);
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(resume_at + 50 * MINUTE)
+            Some(resume_at + remaining_ms)
         );
     }
 
@@ -1024,6 +1407,8 @@ mod tests {
     fn individual_pause_survives_global_resume_until_explicitly_resumed() {
         let mut state = state();
         let pause_at = T0 + 10 * MINUTE;
+        let due_at = state.current_due_at(ReminderKind::Water).unwrap();
+        let remaining_ms = due_at - pause_at;
         state.pause_reminder(ReminderKind::Water, pause_at).unwrap();
 
         let water = water_state(&state, pause_at);
@@ -1031,7 +1416,10 @@ mod tests {
             water.pause_reason,
             Some(PauseReasonDto::Individual)
         ));
-        assert_eq!(water.remaining_seconds, Some(50 * 60));
+        assert_eq!(
+            water.remaining_seconds,
+            Some((remaining_ms as u64).div_ceil(1_000))
+        );
 
         state.pause_all(pause_at + MINUTE);
         state.resume_all(pause_at + 2 * MINUTE);
@@ -1049,7 +1437,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(resume_at + 50 * MINUTE)
+            Some(resume_at + remaining_ms)
         );
     }
 
@@ -1067,14 +1455,19 @@ mod tests {
         let pause_at = T0 + 70 * MINUTE;
         state.pause_all(pause_at);
 
-        let water = water_state(&state, pause_at);
-        assert_eq!(water.remaining_seconds, Some(60 * 60));
+        let stretch = state
+            .snapshot(pause_at)
+            .reminders
+            .into_iter()
+            .find(|item| item.kind == ReminderKind::Stretch)
+            .unwrap();
+        assert_eq!(stretch.remaining_seconds, Some(45 * 60));
 
         let resume_at = pause_at + MINUTE;
         state.resume_all(resume_at);
         assert_eq!(
-            state.current_due_at(ReminderKind::Water),
-            Some(resume_at + 60 * MINUTE)
+            state.current_due_at(ReminderKind::Stretch),
+            Some(resume_at + 45 * MINUTE)
         );
     }
 
@@ -1093,7 +1486,7 @@ mod tests {
         let fired = state
             .fire_if_due(ReminderKind::Water, snooze_due)
             .expect("snoozed reminder must fire");
-        assert_eq!(fired.next_due_at, snooze_due + 60 * MINUTE);
+        assert!(fired.next_due_at > snooze_due);
     }
 
     #[test]
@@ -1111,15 +1504,15 @@ mod tests {
     #[test]
     fn changing_interval_invalidates_old_timer_generation() {
         let mut state = state();
-        let old_generation = state.timer_generation(ReminderKind::Water);
+        let old_generation = state.timer_generation(ReminderKind::Stretch);
 
         let mut settings = state.settings().clone();
-        settings.water.interval_minutes = 15;
+        settings.stretch.interval_minutes = 15;
         state.apply_settings(settings, T0 + MINUTE).unwrap();
 
-        assert!(!state.is_timer_current(ReminderKind::Water, old_generation));
+        assert!(!state.is_timer_current(ReminderKind::Stretch, old_generation));
         assert_eq!(
-            state.current_due_at(ReminderKind::Water),
+            state.current_due_at(ReminderKind::Stretch),
             Some(T0 + MINUTE + 15 * MINUTE)
         );
     }
@@ -1147,19 +1540,24 @@ mod tests {
     #[test]
     fn global_pause_via_settings_update_is_equivalent_to_pause_all() {
         let mut state = state();
+        let pause_at = T0 + 2 * MINUTE;
+        let due_at = state.current_due_at(ReminderKind::Water).unwrap();
+        let remaining_ms = due_at - pause_at;
+
         let mut settings = state.settings().clone();
         settings.paused_all = true;
-        state.apply_settings(settings, T0 + 2 * MINUTE).unwrap();
+        state.apply_settings(settings, pause_at).unwrap();
 
         assert!(state.settings().paused_all);
         assert!(state.timer_specs().is_empty());
 
         let mut settings = state.settings().clone();
         settings.paused_all = false;
-        state.apply_settings(settings, T0 + 10 * MINUTE).unwrap();
+        let resume_at = T0 + 10 * MINUTE;
+        state.apply_settings(settings, resume_at).unwrap();
         assert_eq!(
             state.current_due_at(ReminderKind::Water),
-            Some(T0 + 10 * MINUTE + 58 * MINUTE)
+            Some(resume_at + remaining_ms)
         );
     }
 
@@ -1193,8 +1591,58 @@ mod tests {
         state.fire_if_due(ReminderKind::Water, due).unwrap();
         assert!(water_state(&state, due).activity.is_some());
 
-        state.complete_activity(ReminderKind::Water).unwrap();
+        state.complete_activity(ReminderKind::Water, due).unwrap();
         assert!(water_state(&state, due).activity.is_none());
+    }
+
+    #[test]
+    fn water_plan_consumes_a_portion_only_after_completion() {
+        let mut state = state();
+        let due = state.current_due_at(ReminderKind::Water).unwrap();
+        state.fire_if_due(ReminderKind::Water, due).unwrap();
+
+        let before = state.snapshot(due).water_plan;
+        assert_eq!(before.consumed_ml, 0);
+        assert_eq!(before.remaining_ml, 500);
+
+        state.complete_activity(ReminderKind::Water, due).unwrap();
+
+        let after = state.snapshot(due).water_plan;
+        assert_eq!(after.consumed_ml, 200);
+        assert_eq!(after.remaining_ml, 300);
+        assert_eq!(after.portions_done, 1);
+        assert!(after.estimated_finish_at > due);
+    }
+
+    #[test]
+    fn water_plan_requests_refill_before_daily_limit_when_bottle_is_low() {
+        let settings = SettingsDto {
+            bottle_volume_ml: 500,
+            daily_water_limit_ml: Some(2_000),
+            ..SettingsDto::default()
+        };
+        let mut plan = WaterPlan::new(&settings, T0);
+        plan.add_portion(200, &settings, T0);
+        plan.add_portion(200, &settings, T0);
+        plan.ensure_portion_capacity(&settings, 200);
+
+        assert!(plan.refill_due);
+        assert_eq!(plan.dto(&settings, T0).bottle_remaining_ml, 0);
+    }
+
+    #[test]
+    fn water_plan_starts_anew_on_the_next_day() {
+        let mut state = state();
+        let due = state.current_due_at(ReminderKind::Water).unwrap();
+        state.fire_if_due(ReminderKind::Water, due).unwrap();
+        state.complete_activity(ReminderKind::Water, due).unwrap();
+
+        let next_day = due + 24 * 60 * MINUTE;
+        state.ensure_water_day(next_day);
+
+        let plan = state.snapshot(next_day).water_plan;
+        assert_eq!(plan.consumed_ml, 0);
+        assert_eq!(plan.remaining_ml, 500);
     }
 
     #[test]

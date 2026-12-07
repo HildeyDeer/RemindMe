@@ -21,7 +21,11 @@ interface SettingsPanelProps {
   onSave: (settings: Settings) => Promise<boolean>;
 }
 
-type ErrorField = ReminderKind | "snoozeMinutes" | "bottleVolumeMl";
+type ErrorField =
+  | ReminderKind
+  | "snoozeMinutes"
+  | "bottleVolumeMl"
+  | "workday";
 type FormErrors = Record<ErrorField, string | null>;
 
 const EMPTY_ERRORS: FormErrors = {
@@ -29,7 +33,8 @@ const EMPTY_ERRORS: FormErrors = {
   stretch: null,
   eyes: null,
   snoozeMinutes: null,
-  bottleVolumeMl: null
+  bottleVolumeMl: null,
+  workday: null
 };
 
 const MIN_INTERVAL = 1;
@@ -46,7 +51,7 @@ const REMINDER_NAMES: Record<ReminderKind, string> = {
 };
 
 const REMINDER_HINTS: Record<ReminderKind, string> = {
-  water: "200 мл каждый час в течение рабочего дня",
+  water: "Объём бутылки распределяется по рабочему дню",
   stretch: "2 минуты движения каждые 45 минут",
   eyes: "20 секунд вдаль каждые 20 минут"
 };
@@ -58,6 +63,15 @@ const BOTTLE_OPTIONS = [
   { value: 1_000, label: "1 л" },
   { value: 1_500, label: "1,5 л" },
   { value: 2_000, label: "2 л" }
+];
+
+const DAILY_LIMIT_OPTIONS = [
+  { value: 0, label: "Без лимита" },
+  { value: 1_000, label: "1 л" },
+  { value: 1_500, label: "1,5 л" },
+  { value: 2_000, label: "2 л" },
+  { value: 2_500, label: "2,5 л" },
+  { value: 3_000, label: "3 л" }
 ];
 
 const THEMES: Array<{ value: ColorTheme; label: string }> = [
@@ -160,6 +174,30 @@ export function SettingsPanel({
   function setBottleVolume(bottleVolumeMl: number) {
     clearError("bottleVolumeMl");
     setDraft((current) => ({ ...current, bottleVolumeMl }));
+  }
+
+  function setWorkdayStartMode(mode: Settings["workdayStartMode"]) {
+    clearError("workday");
+    setDraft((current) => ({ ...current, workdayStartMode: mode }));
+  }
+
+  function setWorkdayTime(
+    key: "workdayStartMinutes" | "workdayEndMinutes",
+    value: string
+  ) {
+    clearError("workday");
+    const minutes = timeToMinutes(value);
+    if (minutes === null) {
+      return;
+    }
+    setDraft((current) => ({ ...current, [key]: minutes }));
+  }
+
+  function setDailyLimit(value: number) {
+    setDraft((current) => ({
+      ...current,
+      dailyWaterLimitMl: value === 0 ? null : value
+    }));
   }
 
   function setBoolean(
@@ -294,28 +332,30 @@ export function SettingsPanel({
                   </label>
                 </div>
 
-                <div className="interval-row">
-                  <label htmlFor={`interval-${kind}`}>Интервал</label>
-                  <div className="number-field">
-                    <input
-                      id={`interval-${kind}`}
-                      type="number"
-                      min={MIN_INTERVAL}
-                      max={MAX_INTERVAL}
-                      step={1}
-                      value={draft[kind].intervalMinutes}
-                      disabled={disabled || !draft[kind].enabled}
-                      onChange={(event) =>
-                        setReminderInterval(
-                          kind,
-                          Number(event.currentTarget.value)
-                        )
-                      }
-                      aria-invalid={errors[kind] !== null}
-                    />
-                    <span>мин</span>
+                {kind !== "water" && (
+                  <div className="interval-row">
+                    <label htmlFor={`interval-${kind}`}>Интервал</label>
+                    <div className="number-field">
+                      <input
+                        id={`interval-${kind}`}
+                        type="number"
+                        min={MIN_INTERVAL}
+                        max={MAX_INTERVAL}
+                        step={1}
+                        value={draft[kind].intervalMinutes}
+                        disabled={disabled || !draft[kind].enabled}
+                        onChange={(event) =>
+                          setReminderInterval(
+                            kind,
+                            Number(event.currentTarget.value)
+                          )
+                        }
+                        aria-invalid={errors[kind] !== null}
+                      />
+                      <span>мин</span>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {kind === "water" && (
                   <div className="bottle-settings">
@@ -342,6 +382,81 @@ export function SettingsPanel({
                     <p className="bottle-hint">
                       Порция: {portion} мл · примерно {sips} {sipsLabel}
                     </p>
+
+                    <div className="workday-row">
+                      <label htmlFor="workday-start-mode">Начало</label>
+                      <div className="workday-controls">
+                        <select
+                          id="workday-start-mode"
+                          value={draft.workdayStartMode}
+                          disabled={disabled}
+                          onChange={(event) =>
+                            setWorkdayStartMode(
+                              event.currentTarget
+                                .value as Settings["workdayStartMode"]
+                            )
+                          }
+                        >
+                          <option value="fixed">в определённое время</option>
+                          <option value="appStart">с запуска приложения</option>
+                        </select>
+                        <input
+                          type="time"
+                          value={minutesToTime(draft.workdayStartMinutes)}
+                          disabled={
+                            disabled || draft.workdayStartMode === "appStart"
+                          }
+                          onChange={(event) =>
+                            setWorkdayTime(
+                              "workdayStartMinutes",
+                              event.currentTarget.value
+                            )
+                          }
+                          aria-label="Время начала рабочего дня"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="workday-row">
+                      <label htmlFor="workday-end">Конец</label>
+                      <input
+                        id="workday-end"
+                        type="time"
+                        value={minutesToTime(draft.workdayEndMinutes)}
+                        disabled={disabled}
+                        onChange={(event) =>
+                          setWorkdayTime(
+                            "workdayEndMinutes",
+                            event.currentTarget.value
+                          )
+                        }
+                        aria-label="Время окончания рабочего дня"
+                      />
+                    </div>
+
+                    <div className="workday-row">
+                      <label htmlFor="daily-water-limit">Дневной лимит</label>
+                      <select
+                        id="daily-water-limit"
+                        value={draft.dailyWaterLimitMl ?? 0}
+                        disabled={disabled}
+                        onChange={(event) =>
+                          setDailyLimit(Number(event.currentTarget.value))
+                        }
+                      >
+                        {DAILY_LIMIT_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <p className="bottle-explanation">
+                      {draft.dailyWaterLimitMl === null
+                        ? "Без лимита: объём бутылки растянется до конца рабочего дня."
+                        : "С лимитом: приложение будет напоминать наполнить бутылку, пока не выполнена дневная цель."}
+                    </p>
                   </div>
                 )}
 
@@ -353,6 +468,11 @@ export function SettingsPanel({
                 {kind === "water" && errors.bottleVolumeMl && (
                   <p className="field-error" role="alert">
                     {errors.bottleVolumeMl}
+                  </p>
+                )}
+                {kind === "water" && errors.workday && (
+                  <p className="field-error" role="alert">
+                    {errors.workday}
                   </p>
                 )}
               </div>
@@ -623,6 +743,29 @@ function waterSipCount(portionMl: number): number {
   return Math.max(1, Math.round(portionMl / 25));
 }
 
+function minutesToTime(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return `${hours.toString().padStart(2, "0")}:${rest.toString().padStart(2, "0")}`;
+}
+
+function timeToMinutes(value: string): number | null {
+  const [hoursRaw, minutesRaw] = value.split(":");
+  const hours = Number(hoursRaw ?? "");
+  const minutes = Number(minutesRaw ?? "");
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    return null;
+  }
+  return hours * 60 + minutes;
+}
+
 function pluralize(
   count: number,
   one: string,
@@ -666,6 +809,26 @@ function validate(settings: Settings): FormErrors {
     settings.bottleVolumeMl > MAX_BOTTLE
   ) {
     next.bottleVolumeMl = `Объём должен быть от ${MIN_BOTTLE} до ${MAX_BOTTLE} мл`;
+  }
+
+  if (
+    !Number.isInteger(settings.workdayStartMinutes) ||
+    !Number.isInteger(settings.workdayEndMinutes) ||
+    settings.workdayStartMinutes < 0 ||
+    settings.workdayStartMinutes >= 24 * 60 ||
+    settings.workdayEndMinutes < 0 ||
+    settings.workdayEndMinutes > 24 * 60 ||
+    (settings.workdayStartMode === "fixed" &&
+      settings.workdayEndMinutes <= settings.workdayStartMinutes)
+  ) {
+    next.workday = "Конец рабочего дня должен быть позже начала";
+  }
+
+  if (
+    settings.dailyWaterLimitMl !== null &&
+    (settings.dailyWaterLimitMl < 100 || settings.dailyWaterLimitMl > 10_000)
+  ) {
+    next.workday = "Дневной лимит должен быть от 100 до 10 000 мл";
   }
 
   return next;

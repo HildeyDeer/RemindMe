@@ -1,4 +1,4 @@
-import type { ReminderState } from "../types";
+import type { ReminderState, WaterPlan } from "../types";
 import {
   CheckIcon,
   ClockIcon,
@@ -12,6 +12,7 @@ import {
 
 interface ReminderCardProps {
   reminder: ReminderState;
+  waterPlan: WaterPlan | null;
   remainingSeconds: number | null;
   activityRemainingSeconds: number | null;
   snoozeMinutes: number;
@@ -39,6 +40,7 @@ const STATUS_ARIA: Record<ReminderState["status"], string> = {
 
 export function ReminderCard({
   reminder,
+  waterPlan,
   remainingSeconds,
   activityRemainingSeconds,
   snoozeMinutes,
@@ -71,8 +73,6 @@ export function ReminderCard({
         ? `До ${formatClock(reminder.nextDueAt)}`
         : "";
 
-  const ringRadius = 20;
-  const ringCircumference = 2 * Math.PI * ringRadius;
   const activityProgress =
     activity && activityRemainingSeconds !== null
       ? Math.max(
@@ -80,7 +80,7 @@ export function ReminderCard({
           Math.min(1, activityRemainingSeconds / activity.durationSeconds)
         )
       : 1;
-  const ringOffset = ringCircumference * (1 - activityProgress);
+  const ringOffset = 100 * (1 - activityProgress);
 
   return (
     <article
@@ -90,18 +90,24 @@ export function ReminderCard({
       <div className="reminder-head">
         <span className="kind-icon-wrap">
           <svg className="status-ring" viewBox="0 0 44 44" aria-hidden="true">
-            <circle
+            <rect
               className="status-ring-track"
-              cx="22"
-              cy="22"
-              r={ringRadius}
+              x="2"
+              y="2"
+              width="40"
+              height="40"
+              rx="11"
+              pathLength={100}
             />
-            <circle
+            <rect
               className="status-ring-value"
-              cx="22"
-              cy="22"
-              r={ringRadius}
-              strokeDasharray={ringCircumference}
+              x="2"
+              y="2"
+              width="40"
+              height="40"
+              rx="11"
+              pathLength={100}
+              strokeDasharray={100}
               strokeDashoffset={ringOffset}
             />
           </svg>
@@ -110,7 +116,12 @@ export function ReminderCard({
         <div className="kind-copy">
           <h2>{reminder.label}</h2>
           <p>
-            {HINTS[reminder.kind]} · каждые {reminder.intervalMinutes} мин
+            {HINTS[reminder.kind]}
+            {reminder.kind === "water"
+              ? waterPlan
+                ? ` · примерно каждые ${waterPlan.intervalMinutes} мин`
+                : " · по рабочему дню"
+              : ` · каждые ${reminder.intervalMinutes} мин`}
           </p>
         </div>
         <label className="switch" title={reminder.enabled ? "Выключить" : "Включить"}>
@@ -135,6 +146,20 @@ export function ReminderCard({
           {timingLabel && <span className="timer-caption">{timingLabel}</span>}
         </div>
       </div>
+
+      {reminder.kind === "water" && waterPlan && (
+        <div className="water-plan">
+          <span>
+            {waterPlan.targetMl > waterPlan.bottleVolumeMl
+              ? `Цель ${formatLiters(waterPlan.targetMl)}`
+              : `Бутылка ${formatLiters(waterPlan.bottleVolumeMl)}`}{" "}
+            · выпито {waterPlan.consumedMl} мл
+          </span>
+          <span className={waterPlan.refillDue ? "needs-refill" : ""}>
+            {waterPlanStatus(waterPlan)}
+          </span>
+        </div>
+      )}
 
       {activity && (
         <div className="activity">
@@ -228,6 +253,46 @@ function formatClock(timestamp: number): string {
     hour: "2-digit",
     minute: "2-digit"
   }).format(new Date(timestamp));
+}
+
+function formatLiters(milliliters: number): string {
+  if (milliliters % 1000 === 0) {
+    return `${milliliters / 1000} л`;
+  }
+  return `${(milliliters / 1000).toFixed(2).replace(/0$/, "").replace(".", ",")} л`;
+}
+
+function waterPlanStatus(plan: WaterPlan): string {
+  if (plan.refillDue) {
+    return "Пора наполнить бутылку";
+  }
+  if (plan.finished) {
+    return "Норма воды выполнена";
+  }
+
+  const finish = new Date(plan.estimatedFinishAt);
+  const time = formatClock(plan.estimatedFinishAt);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  if (plan.finishesToday) {
+    return `Осталось ${plan.remainingMl} мл · до ${time}`;
+  }
+
+  const sameAsTomorrow =
+    finish.getDate() === tomorrow.getDate() &&
+    finish.getMonth() === tomorrow.getMonth() &&
+    finish.getFullYear() === tomorrow.getFullYear();
+
+  if (sameAsTomorrow) {
+    return `Осталось ${plan.remainingMl} мл · завтра до ${time}`;
+  }
+
+  const date = new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit",
+    month: "2-digit"
+  }).format(finish);
+  return `Осталось ${plan.remainingMl} мл · ${date} до ${time}`;
 }
 
 function pad(value: number): string {

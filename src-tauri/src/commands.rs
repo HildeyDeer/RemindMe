@@ -17,6 +17,11 @@ pub fn get_settings(core: State<'_, Arc<AppCore>>) -> SettingsDto {
 }
 
 #[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), String> {
+    crate::external::open_url(&url)
+}
+
+#[tauri::command]
 pub fn update_settings(
     settings: SettingsDto,
     core: State<'_, Arc<AppCore>>,

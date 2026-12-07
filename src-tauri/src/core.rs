@@ -7,7 +7,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::settings::{self, SettingsDto};
 use crate::state::{
-    now_ms, AppStateDto, ReminderFiredDto, ReminderKind, RuntimeState, TimerTickDto,
+    now_ms, AppStateDto, ReminderFiredDto, ReminderKind, RuntimeState, TimerTickDto, WaterPlan,
 };
 use crate::{notifications, sound, timer, tray};
 
@@ -23,8 +23,8 @@ pub struct AppCore {
 }
 
 impl AppCore {
-    pub fn new(app: AppHandle, settings: SettingsDto) -> Self {
-        let state = RuntimeState::new(settings, now_ms());
+    pub fn new(app: AppHandle, settings: SettingsDto, water_plan: Option<WaterPlan>) -> Self {
+        let state = RuntimeState::with_water_plan(settings, water_plan, now_ms());
 
         Self {
             app,
@@ -130,7 +130,7 @@ impl AppCore {
     }
 
     pub fn complete_activity(self: &Arc<Self>, kind: ReminderKind) -> Result<AppStateDto, String> {
-        self.commit(|state, _now| state.complete_activity(kind))
+        self.commit(|state, now| state.complete_activity(kind, now))
     }
 
     pub fn snooze(
@@ -216,13 +216,14 @@ impl AppCore {
         let _write_guard = self.write_lock.lock();
         let now = now_ms();
 
-        let snapshot = {
+        let (snapshot, water_plan) = {
             let mut state = self.inner.lock();
             mutate(&mut state, now)?;
-            state.snapshot(now)
+            (state.snapshot(now), state.water_plan().clone())
         };
 
         let save_result = settings::save(&self.app, &snapshot.settings);
+        let water_save_result = settings::save_water_plan(&self.app, &water_plan);
 
         self.reschedule_timers();
         tray::update(&self.app, &snapshot);
@@ -237,6 +238,11 @@ impl AppCore {
             // что после перезапуска настройки могут не сохраниться.
             return Err(format!(
                 "Изменение применено, но настройки не сохранены: {error}"
+            ));
+        }
+        if let Err(error) = water_save_result {
+            return Err(format!(
+                "Изменение применено, но план воды не сохранён: {error}"
             ));
         }
 

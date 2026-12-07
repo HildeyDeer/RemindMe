@@ -1,24 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 
+import { ChangelogDialog } from "./components/ChangelogDialog";
 import { ReminderCard } from "./components/ReminderCard";
 import { ScrollRegion } from "./components/ScrollRegion";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Tutorial } from "./components/Tutorial";
+import { UpdateDialog } from "./components/UpdateDialog";
 import {
+  ClockIcon,
   CloseIcon,
+  InfoIcon,
   PauseIcon,
   PlayIcon,
-  SettingsIcon,
-  WaterIcon
+  SettingsIcon
 } from "./components/Icons";
 import { useAppState } from "./hooks/useAppState";
+import { useUpdateChecker } from "./hooks/useUpdateChecker";
+import { openExternalUrl } from "./api";
+import { APP_VERSION } from "./version";
 import type { AppState, ReminderState } from "./types";
 
 export default function App() {
   const app = useAppState();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const tutorialInitialized = useRef(false);
+  const updater = useUpdateChecker(Boolean(app.state));
   const colorTheme = app.state?.settings.colorTheme ?? "graphite";
 
   useEffect(() => {
@@ -41,7 +49,7 @@ export default function App() {
       <main className="app-shell centered-state">
         <div className="loading-card">
           <span className="loading-mark">
-            <WaterIcon size={22} />
+            <ClockIcon size={22} />
           </span>
           <h1>RemindMe</h1>
           <p>Загружаем расписание</p>
@@ -80,7 +88,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
-            <WaterIcon size={18} />
+            <ClockIcon size={18} />
           </span>
           <h1>RemindMe</h1>
         </div>
@@ -135,6 +143,7 @@ export default function App() {
             <ReminderCard
               key={reminder.kind}
               reminder={reminder}
+              waterPlan={reminder.kind === "water" ? state.waterPlan : null}
               remainingSeconds={app.remaining[reminder.kind]}
               activityRemainingSeconds={app.activityRemaining[reminder.kind]}
               snoozeMinutes={state.settings.snoozeMinutes}
@@ -164,6 +173,28 @@ export default function App() {
 
         <footer className="footer">
           <span>Закрытие окна скрывает приложение в трей.</span>
+          <div className="footer-actions">
+            {updater.message && (
+              <span className="update-message">{updater.message}</span>
+            )}
+            <button
+              type="button"
+              className="footer-link"
+              disabled={updater.checking}
+              onClick={updater.check}
+            >
+              {updater.checking ? "Проверяю…" : "Проверить обновления"}
+            </button>
+            <button
+              type="button"
+              className="version-button"
+              onClick={() => setChangelogOpen(true)}
+              aria-label={`Версия ${APP_VERSION} и история изменений`}
+            >
+              <InfoIcon size={13} />
+              v{APP_VERSION}
+            </button>
+          </div>
         </footer>
       </ScrollRegion>
 
@@ -190,6 +221,24 @@ export default function App() {
               ...state.settings,
               showTutorialOnStart: false
             });
+          }}
+        />
+      )}
+
+      {changelogOpen && (
+        <ChangelogDialog
+          onClose={() => setChangelogOpen(false)}
+          onCheckUpdates={updater.check}
+          checking={updater.checking}
+        />
+      )}
+
+      {updater.update && !tutorialOpen && !changelogOpen && !settingsOpen && (
+        <UpdateDialog
+          update={updater.update}
+          onClose={updater.dismissUpdate}
+          onUpdate={() => {
+            void openExternalUrl(updater.update!.downloadUrl);
           }}
         />
       )}

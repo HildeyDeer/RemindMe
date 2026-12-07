@@ -8,6 +8,8 @@ export type PauseReason = "global" | "individual";
 
 export type ColorTheme = "graphite" | "forest" | "plum";
 
+export type WorkdayStartMode = "appStart" | "fixed";
+
 export interface ReminderConfig {
   enabled: boolean;
   intervalMinutes: number;
@@ -26,6 +28,10 @@ export interface Settings {
   showTutorialOnStart: boolean;
   snoozeMinutes: number;
   bottleVolumeMl: number;
+  workdayStartMode: WorkdayStartMode;
+  workdayStartMinutes: number;
+  workdayEndMinutes: number;
+  dailyWaterLimitMl: number | null;
   startMinimized: boolean;
 }
 
@@ -50,9 +56,29 @@ export interface ReminderState {
   activity: ReminderActivity | null;
 }
 
+export interface WaterPlan {
+  bottleVolumeMl: number;
+  targetMl: number;
+  portionMl: number;
+  consumedMl: number;
+  remainingMl: number;
+  bottleRemainingMl: number;
+  portionsDone: number;
+  portionsTotal: number;
+  nextDueAt: number;
+  intervalMinutes: number;
+  workdayStartAt: number;
+  workdayEndAt: number;
+  estimatedFinishAt: number;
+  finishesToday: boolean;
+  finished: boolean;
+  refillDue: boolean;
+}
+
 export interface AppState {
   settings: Settings;
   reminders: ReminderState[];
+  waterPlan: WaterPlan;
   serverTime: number;
   revision: number;
 }

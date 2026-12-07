@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
 
+use crate::state::WaterPlan;
+
 pub const MIN_INTERVAL_MINUTES: u32 = 1;
 pub const MAX_INTERVAL_MINUTES: u32 = 1_440;
 pub const MIN_SNOOZE_MINUTES: u32 = 1;
@@ -12,6 +14,7 @@ pub const DEFAULT_BOTTLE_ML: u32 = 500;
 
 const STORE_FILE: &str = "remindme-settings.json";
 const SETTINGS_KEY: &str = "settings";
+const WATER_PLAN_KEY: &str = "waterPlan";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -20,6 +23,14 @@ pub enum ColorTheme {
     Graphite,
     Forest,
     Plum,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WorkdayStartMode {
+    AppStart,
+    #[default]
+    Fixed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,7 +64,23 @@ pub struct SettingsDto {
     pub show_tutorial_on_start: bool,
     pub snooze_minutes: u32,
     pub bottle_volume_ml: u32,
+    #[serde(default)]
+    pub workday_start_mode: WorkdayStartMode,
+    #[serde(default = "default_workday_start_minutes")]
+    pub workday_start_minutes: u32,
+    #[serde(default = "default_workday_end_minutes")]
+    pub workday_end_minutes: u32,
+    #[serde(default)]
+    pub daily_water_limit_ml: Option<u32>,
     pub start_minimized: bool,
+}
+
+fn default_workday_start_minutes() -> u32 {
+    10 * 60
+}
+
+fn default_workday_end_minutes() -> u32 {
+    18 * 60
 }
 
 impl Default for SettingsDto {
@@ -75,6 +102,10 @@ impl Default for SettingsDto {
             show_tutorial_on_start: true,
             snooze_minutes: 5,
             bottle_volume_ml: DEFAULT_BOTTLE_ML,
+            workday_start_mode: WorkdayStartMode::Fixed,
+            workday_start_minutes: default_workday_start_minutes(),
+            workday_end_minutes: default_workday_end_minutes(),
+            daily_water_limit_ml: None,
             start_minimized: false,
         }
     }
@@ -106,6 +137,20 @@ impl SettingsDto {
             return Err(format!(
                 "Объём бутылки должен быть от {MIN_BOTTLE_ML} до {MAX_BOTTLE_ML} мл"
             ));
+        }
+
+        if self.workday_start_minutes >= 24 * 60 || self.workday_end_minutes > 24 * 60 {
+            return Err("Время рабочего дня указано неверно".into());
+        }
+        if self.workday_start_mode == WorkdayStartMode::Fixed
+            && self.workday_end_minutes <= self.workday_start_minutes
+        {
+            return Err("Конец рабочего дня должен быть позже начала".into());
+        }
+        if let Some(limit) = self.daily_water_limit_ml {
+            if !(100..=10_000).contains(&limit) {
+                return Err("Дневной лимит воды должен быть от 100 до 10 000 мл".into());
+            }
         }
 
         Ok(())
@@ -140,4 +185,69 @@ pub fn save(app: &AppHandle, settings: &SettingsDto) -> Result<(), String> {
     store
         .save()
         .map_err(|error| format!("Не удалось сохранить настройки: {error}"))
+}
+
+pub fn load_water_plan(app: &AppHandle) -> Option<WaterPlan> {
+    let store = app.store(STORE_FILE).ok()?;
+    store
+        .get(WATER_PLAN_KEY)
+        .and_then(|value| serde_json::from_value(value).ok())
+}
+
+pub fn save_water_plan(app: &AppHandle, plan: &WaterPlan) -> Result<(), String> {
+    let store = app
+        .store(STORE_FILE)
+        .map_err(|error| format!("Не удалось открыть хранилище воды: {error}"))?;
+    let value = serde_json::to_value(plan)
+        .map_err(|error| format!("Не удалось сериализовать план воды: {error}"))?;
+    store.set(WATER_PLAN_KEY, value);
+    store
+        .save()
+        .map_err(|error| format!("Не удалось сохранить план воды: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SettingsDto, WorkdayStartMode};
+
+    #[test]
+    fn legacy_settings_without_workday_fields_are_migrated() {
+        let settings: SettingsDto = serde_json::from_str(
+            r#"{
+                "water": { "enabled": true, "intervalMinutes": 60 },
+                "stretch": { "enabled": true, "intervalMinutes": 45 },
+                "eyes": { "enabled": false, "intervalMinutes": 20 },
+                "pausedAll": false,
+                "alwaysOnTop": false,
+                "showNativeNotifications": true,
+                "showWindowOnReminder": true,
+                "soundEnabled": true,
+                "colorTheme": "graphite",
+                "showTutorialOnStart": true,
+                "snoozeMinutes": 5,
+                "bottleVolumeMl": 500,
+                "startMinimized": false
+            }"#,
+        )
+        .expect("settings from the previous version must stay readable");
+
+        assert_eq!(settings.workday_start_mode, WorkdayStartMode::Fixed);
+        assert_eq!(settings.workday_start_minutes, 10 * 60);
+        assert_eq!(settings.workday_end_minutes, 18 * 60);
+        assert_eq!(settings.daily_water_limit_ml, None);
+    }
+
+    #[test]
+    fn app_start_mode_ignores_the_fixed_start_time() {
+        let mut settings = SettingsDto {
+            workday_start_mode: WorkdayStartMode::AppStart,
+            workday_start_minutes: 10 * 60,
+            workday_end_minutes: 8 * 60,
+            ..SettingsDto::default()
+        };
+        assert!(settings.validate().is_ok());
+
+        settings.workday_start_mode = WorkdayStartMode::Fixed;
+        assert!(settings.validate().is_err());
+    }
 }

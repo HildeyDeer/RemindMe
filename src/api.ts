@@ -14,6 +14,10 @@ export function getSettings(): Promise<Settings> {
   return invoke<Settings>("get_settings");
 }
 
+export function openExternalUrl(url: string): Promise<void> {
+  return invoke<void>("open_external_url", { url });
+}
+
 export function updateSettings(settings: Settings): Promise<AppState> {
   return invoke<AppState>("update_settings", { settings });
 }

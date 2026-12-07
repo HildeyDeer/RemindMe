@@ -1,5 +1,6 @@
 mod commands;
 mod core;
+mod external;
 mod notifications;
 mod settings;
 mod sound;
@@ -32,7 +33,12 @@ pub fn run() {
 
             let start_minimized = loaded_settings.start_minimized;
             let always_on_top = loaded_settings.always_on_top;
-            let core = Arc::new(AppCore::new(handle.clone(), loaded_settings));
+            let water_plan = settings::load_water_plan(&handle);
+            let core = Arc::new(AppCore::new(
+                handle.clone(),
+                loaded_settings,
+                water_plan,
+            ));
 
             app.manage(Arc::clone(&core));
             tray::setup(&handle)?;
@@ -62,6 +68,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::get_settings,
+            commands::open_external_url,
             commands::update_settings,
             commands::pause_all,
             commands::resume_all,
