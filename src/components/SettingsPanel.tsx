@@ -18,6 +18,7 @@ import {
 } from "./Icons";
 import { ScrollRegion } from "./ScrollRegion";
 import { SelectMenu } from "./SelectMenu";
+import { TimePicker } from "./TimePicker";
 
 interface SettingsPanelProps {
   settings: Settings;
@@ -187,13 +188,9 @@ export function SettingsPanel({
 
   function setWorkdayTime(
     key: "workdayStartMinutes" | "workdayEndMinutes",
-    value: string
+    minutes: number
   ) {
     clearError("workday");
-    const minutes = timeToMinutes(value);
-    if (minutes === null) {
-      return;
-    }
     setDraft((current) => ({ ...current, [key]: minutes }));
   }
 
@@ -409,37 +406,28 @@ export function SettingsPanel({
                           disabled={disabled}
                           onChange={setWorkdayStartMode}
                         />
-                        <input
-                          type="time"
-                          value={minutesToTime(draft.workdayStartMinutes)}
+                        <TimePicker
+                          value={draft.workdayStartMinutes}
                           disabled={
                             disabled || draft.workdayStartMode === "appStart"
                           }
-                          onChange={(event) =>
-                            setWorkdayTime(
-                              "workdayStartMinutes",
-                              event.currentTarget.value
-                            )
+                          onChange={(minutes) =>
+                            setWorkdayTime("workdayStartMinutes", minutes)
                           }
-                          aria-label={t("settings.startAria")}
+                          ariaLabel={t("settings.startAria")}
                         />
                       </div>
                     </div>
 
                     <div className="workday-row">
-                      <label htmlFor="workday-end">{t("settings.end")}</label>
-                      <input
-                        id="workday-end"
-                        type="time"
-                        value={minutesToTime(draft.workdayEndMinutes)}
+                      <label>{t("settings.end")}</label>
+                      <TimePicker
+                        value={draft.workdayEndMinutes}
                         disabled={disabled}
-                        onChange={(event) =>
-                          setWorkdayTime(
-                            "workdayEndMinutes",
-                            event.currentTarget.value
-                          )
+                        onChange={(minutes) =>
+                          setWorkdayTime("workdayEndMinutes", minutes)
                         }
-                        aria-label={t("settings.endAria")}
+                        ariaLabel={t("settings.endAria")}
                       />
                     </div>
 
@@ -739,29 +727,6 @@ function waterPortionMl(bottleVolumeMl: number): number {
 
 function waterSipCount(portionMl: number): number {
   return Math.max(1, Math.round(portionMl / 25));
-}
-
-function minutesToTime(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return `${hours.toString().padStart(2, "0")}:${rest.toString().padStart(2, "0")}`;
-}
-
-function timeToMinutes(value: string): number | null {
-  const [hoursRaw, minutesRaw] = value.split(":");
-  const hours = Number(hoursRaw ?? "");
-  const minutes = Number(minutesRaw ?? "");
-  if (
-    !Number.isInteger(hours) ||
-    !Number.isInteger(minutes) ||
-    hours < 0 ||
-    hours > 23 ||
-    minutes < 0 ||
-    minutes > 59
-  ) {
-    return null;
-  }
-  return hours * 60 + minutes;
 }
 
 function validate(

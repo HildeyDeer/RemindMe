@@ -499,6 +499,7 @@ p {
 .status-ring-value {
   fill: none;
   stroke: var(--status-color, var(--status-active));
+  transition: stroke-dashoffset 900ms linear;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -870,6 +871,11 @@ p {
   color: var(--danger);
 }
 
+.toast.is-closing {
+  animation: toast-out 180ms ease-in both;
+  pointer-events: none;
+}
+
 .toast-close {
   display: grid;
   flex: 0 0 auto;
@@ -901,6 +907,17 @@ p {
   to {
     opacity: 1;
     transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.985);
   }
 }
 
@@ -1303,19 +1320,135 @@ p {
   max-width: 155px;
 }
 
-.settings-panel input[type="time"] {
-  height: 30px;
-  padding: 0 7px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--ink);
-  background: var(--bg);
-  font-size: 11px;
-  color-scheme: dark;
+.time-picker {
+  position: relative;
+  flex: 0 0 auto;
 }
 
-.settings-panel input[type="time"]:disabled {
-  opacity: 0.5;
+.time-trigger {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  width: 90px;
+  height: 30px;
+  padding: 0 7px 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--bg);
+  cursor: pointer;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
+}
+
+.time-trigger:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-alt);
+}
+
+.time-trigger.is-open,
+.time-trigger:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.time-trigger:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.time-trigger svg {
+  flex: 0 0 auto;
+  color: var(--faint);
+  transition: color 160ms ease;
+}
+
+.time-trigger.is-open svg {
+  color: var(--accent);
+}
+
+.time-popup {
+  position: fixed;
+  z-index: 80;
+  display: flex;
+  gap: 5px;
+  height: 216px;
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+  animation: select-pop 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.time-popup.is-above {
+  transform-origin: bottom center;
+  animation-name: select-pop-up;
+}
+
+.time-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.time-column-label {
+  flex: 0 0 auto;
+  padding: 2px 0 5px;
+  color: var(--faint);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.time-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.time-option {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+
+.time-option:hover,
+.time-option:focus-visible {
+  color: var(--ink);
+  background: var(--surface-press);
+  outline: none;
+}
+
+.time-option.is-selected {
+  color: var(--on-accent);
+  background: var(--accent);
+  font-weight: 700;
 }
 
 .bottle-explanation {
@@ -1783,6 +1916,33 @@ p {
   text-transform: uppercase;
 }
 
+.tutorial-slide-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.tutorial-slide-frame::before,
+.tutorial-slide-frame::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 30px;
+  pointer-events: none;
+  content: "";
+  animation: tutorial-edge-fade 280ms ease-out both;
+}
+
+.tutorial-slide-frame::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--surface), transparent);
+}
+
+.tutorial-slide-frame::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--surface), transparent);
+}
+
 .tutorial-body {
   min-height: 232px;
   overflow: hidden;
@@ -2152,6 +2312,18 @@ p {
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+@keyframes tutorial-edge-fade {
+  0% {
+    opacity: 0.96;
+  }
+  55% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
   }
 }
 

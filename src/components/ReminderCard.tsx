@@ -96,7 +96,23 @@ export function ReminderCard({
           Math.min(1, activityRemainingSeconds / activity.durationSeconds)
         )
       : 1;
-  const ringOffset = 100 * (1 - activityProgress);
+  const waterInterval = waterPlan?.intervalMinutes ?? 0;
+  const totalSeconds = Math.max(
+    1,
+    (reminder.kind === "water" && waterInterval > 0
+      ? waterInterval
+      : reminder.intervalMinutes) * 60
+  );
+  const timerProgress =
+    displaySeconds === null
+      ? 1
+      : Math.max(0, Math.min(1, displaySeconds / totalSeconds));
+  const ringProgress = activity
+    ? activityProgress
+    : reminder.status === "active" || reminder.status === "paused"
+      ? timerProgress
+      : 1;
+  const ringOffset = 100 * (1 - ringProgress);
   const nearing =
     !activity &&
     active &&

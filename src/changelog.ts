@@ -17,7 +17,10 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Результат проверки обновлений показывается во всплывающем попапе.",
         "Плавная пульсация таймера перед срабатыванием.",
         "Практика завершается автоматически по истечении времени.",
-        "Кастомные выпадающие меню в блоке воды.",
+        "Кастомные выпадающие меню и выборы времени начала и конца рабочего дня.",
+        "Обводка иконки плавно уменьшается и во время основного таймера.",
+        "Попап проверки обновлений плавно закрывается.",
+        "Слайды обучения движутся внутри блока с mask-затуханием по краям.",
         "Прокрутка использует только mask-затухание без blur.",
         "Обновлённое обучение: вода, рабочий день, статусы и практика."
       ],
@@ -27,7 +30,10 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Update check results appear in a floating popup.",
         "Gentle timer pulse as the deadline approaches.",
         "Practice finishes automatically when its time runs out.",
-        "Custom dropdown menus in the water section.",
+        "Custom dropdowns and themed time pickers for workday start and end.",
+        "The icon outline now shrinks during the main timer as well.",
+        "The update-check popup closes smoothly.",
+        "Guide slides move inside the block with edge mask fade.",
         "Scroll now uses mask fade without blur.",
         "Updated guide covering water, the workday, statuses and practice."
       ]

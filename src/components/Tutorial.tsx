@@ -209,15 +209,19 @@ export function Tutorial({ onClose, onDisable }: TutorialProps) {
         </header>
 
         <div
-          className={`tutorial-body ${direction === 1 ? "is-next" : "is-prev"}`}
+          className={`tutorial-slide-frame ${direction === 1 ? "is-next" : "is-prev"}`}
           key={`${current.id}-${direction}`}
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerCancel}
         >
-          <TutorialVisual visual={current.visual} />
-          <h2 id="tutorial-title">{t(current.title)}</h2>
-          <p>{t(current.text)}</p>
+          <div
+            className={`tutorial-body ${direction === 1 ? "is-next" : "is-prev"}`}
+            onPointerDown={onPointerDown}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+          >
+            <TutorialVisual visual={current.visual} />
+            <h2 id="tutorial-title">{t(current.title)}</h2>
+            <p>{t(current.text)}</p>
+          </div>
         </div>
 
         <div className="tutorial-progress" aria-hidden="true">
