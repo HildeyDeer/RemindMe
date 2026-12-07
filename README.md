@@ -1,364 +1,197 @@
 # RemindMe
 
-**RemindMe** — компактное настольное приложение для Windows, macOS и Linux,
-которое помогает делать короткие паузы во время работы:
-
-- напоминает выпить воды;
-- предлагает встать и размяться;
-- по желанию напоминает об отдыхе глаз.
-
-Приложение работает в системном трее, использует нативные уведомления и может
-поднимать окно поверх других. Вся логика таймеров, пауз, отложенных срабатываний
-и планирования находится в Rust. React отвечает только за отображение состояния
-и вызов команд.
-
-Репозиторий: <https://github.com/HildeyDeer/RemindMe>  
-Текущая версия: **0.3.0**
+[English](#english) · [Русский](#русский)
 
 ---
 
-## Задачи приложения
+## English
 
-1. **Напоминать о воде.** Пользователь задаёт интервал, приложение периодически
-   показывает уведомление и подсвечивает соответствующую карточку.
-2. **Напоминать о разминке.** Отдельный таймер помогает вставать, разминать шею,
-   плечи и спину.
-3. **Напоминать об отдыхе глаз.** Опциональный третий таймер для правила
-   «20–20–20»: посмотреть вдаль на 20 секунд.
-4. **Работать в фоне.** Приложение продолжает отсчитывать время при свёрнутом
-   или скрытом окне и не зависит от троттлинга браузерного окна.
-5. **Жить в системном трее.** Закрытие окна скрывает его, а не завершает
-   приложение. Полный выход доступен из меню трея.
-6. **Показывать нативные уведомления.** Используются системные уведомления
-   Windows, macOS и Linux.
-7. **Уметь работать поверх других окон.** Режим always-on-top включается
-   настройкой.
-8. **Позволять управлять таймерами.** Пауза всех, продолжение, сброс конкретного
-   таймера, отложение на N минут, включение и выключение каждого типа.
-9. **Сохранять настройки.** Интервалы и глобальные параметры переживают
-   перезапуск приложения.
-10. **Оставаться предсказуемым после сна.** После пробуждения не показывать
-    очередь пропущенных уведомлений: сработать один раз и запланировать
-    следующий интервал от текущего момента.
-11. **Запускать короткую практику.** После сигнала начинается таймер выполнения:
-    20 секунд для глаз, 2 минуты для разминки, около минуты для воды.
-12. **Учитывать объём бутылки.** Порция воды рассчитывается от выбранного объёма
-    бутылки и показывается в миллилитрах и процентах.
-13. **Давать тихий режим без потери времени.** Каждый таймер можно поставить на
-    индивидуальную паузу с сохранением остатка, не сбрасывая его.
+**RemindMe** is a compact desktop health reminder for Windows, macOS and Linux.
+It lives in the system tray and helps you take short breaks during work:
 
----
+- drink water;
+- stand up and stretch;
+- rest your eyes.
 
-## Стек
+The current version is **0.3.0**.
+Repository: <https://github.com/HildeyDeer/RemindMe>
 
-| Слой | Технологии |
-| --- | --- |
-| Desktop shell | **Tauri 2.13**, нативные окна и tray |
-| Backend | **Rust**, `tokio`, `parking_lot`, `serde`, `chrono` |
-| Таймеры | `tokio::time::sleep`, `CancellationToken`, поколения задач |
-| Frontend | **React 19**, **TypeScript strict**, **Vite 8** |
-| Уведомления | `tauri-plugin-notification` 2.8 |
-| Звук | системный сигнал + звук нативного уведомления |
-| Хранение | `tauri-plugin-store` 2.5 |
-| Стили | обычный CSS, без UI-фреймворков |
-| Системный трей | `tauri::tray` |
-| Электрон | не используется |
+### Features
 
-### Почему так
+- Three reminder types: water, stretch and eye rest.
+- Per-reminder enable/disable switches.
+- Global pause and resume with preserved remaining time.
+- Individual pause for each timer.
+- Snooze from 1 to 1440 minutes (5 by default without affecting the main interval).
+- Reset a single timer.
+- Short practice session after each reminder with a countdown.
+- Square status outline around the icon that shrinks during the main countdown and during practice.
+- Gentle pulse of the main timer in the last minute.
+- Automatic practice completion when its time runs out, even without pressing “Done”.
+- Water workday: fixed start or app launch, configurable end time and optional daily limit.
+- Bottle volume is spread across the remaining workday; refill reminders are shown when a daily limit is set.
+- Russian and English interface with a language switch in the header.
+- Localized notifications, tray menu and window title.
+- Version button with changelog and GitHub release update checks.
+- Manual update-check results appear in a floating popup instead of shifting the layout.
+- Five-page guide covering reminders, water/workday, statuses, practice and settings.
+- Three dark themes: Graphite, Forest and Plum.
+- Native notifications, sound, tray behavior and always-on-top.
+- Minimized start and close-to-tray behavior.
+- Custom themed dropdowns and time pickers with animated opening and closing.
+- Scroll areas use mask fade without blur.
+- Linux build verification in GitHub Actions.
 
-- **Tauri вместо Electron.** Меньше размер, нативные API и Rust-бэкенд.
-- **Rust как источник истины.** В React нет `setInterval` для напоминаний,
-  поэтому таймеры не зависят от активности окна.
-- **Отдельная задача на каждый тип.** Изменение одного напоминания не требует
-  пересчитывать остальные.
-- **Поколение задачи + `CancellationToken`.** При смене интервала, паузе или
-  отложенном срабатывании старый таймер гарантированно не отправит уведомление.
-- **Store-плагин.** Настройки хранятся в JSON в каталоге данных приложения.
+### How it works
 
----
+#### Reminders and statuses
 
-## Возможности
+The Rust backend owns all timer state. React only renders snapshots and sends
+commands. The status outline tells you what is happening:
 
-- Три типа напоминаний: `water`, `stretch`, `eyes`.
-- Включение/выключение каждого типа.
-- Интервал от 1 до 1440 минут.
-- Глобальная пауза и продолжение с сохранением оставшегося времени.
-- Индивидуальная пауза каждого таймера без сброса остатка.
-- Snooze на 1–1440 минут, по умолчанию 5.
-- Сброс отдельного таймера.
-- Короткий таймер практики после срабатывания: вода, разминка, глаза.
-- Квадратная обводка статуса вокруг иконки одновременно показывает прогресс практики.
-- Расчёт порции воды от объёма бутылки: миллилитры и примерное число глотков.
-- Учёт выпитой воды за день и прогноз, когда закончится бутылка.
-- Версия приложения и changelog по кнопке с иконкой `i`.
-- Автоматическая и ручная проверка обновлений GitHub.
-- Модалка обновления с переходом версий и списком изменений.
-- Результат ручной проверки обновлений показывается в отдельном всплывающем попапе.
-- Обучающий тур из 5 страниц: карточки, вода и рабочий день, статусы, практика и настройки.
-- Практика завершается автоматически по истечении времени, даже без кнопки «Готово».
-- Плавная пульсация таймера в последнюю минуту перед срабатыванием.
-- Обводка иконки плавно уменьшается и во время основного таймера, и во время практики.
-- Кастомные выпадающие меню и тематические выборы времени для рабочего дня.
-- Слайды обучения движутся внутри блока с mask-затуханием по краям.
-- Попап проверки обновлений плавно появляется и закрывается.
-- Отключаемый звук уведомления.
-- Нативные системные уведомления с иконкой приложения.
-- Показ окна при срабатывании.
-- Always-on-top.
-- Старт в свёрнутом виде.
-- Закрытие в трей.
-- Меню трея:
-  - «Показать окно»;
-  - «Пауза/Продолжить»;
-  - переключение воды, разминки и отдыха глаз;
-  - «Выход».
-- Русский и английский интерфейс с переключением языка в шапке.
-- Три тёмные цветовые схемы: «Графит», «Хвоя», «Слива».
-- Линейные SVG-иконки без эмодзи.
-- Плавные переходы для действий, смены темы и появления практик.
-- Анимированное закрытие настроек и обучающего окна.
-- Скрытые скроллбары и mask-затухание на краях прокручиваемой области.
+- **green** — active and scheduled;
+- **grey** — paused, remaining time preserved;
+- **amber** — snoozed;
+- **muted** — disabled.
 
-Значения по умолчанию:
+The square outline also shows progress. It shrinks smoothly during the main
+countdown, resets when the next cycle starts, and shrinks again during practice.
 
-- вода — каждые 60 минут, порция около 200 мл;
-- разминка — каждые 45 минут, практика 2 минуты;
-- глаза — каждые 20 минут, практика 20 секунд, выключено;
-- бутылка — 0,5 л;
-- рабочий день воды — 10:00–18:00;
-- дневной лимит воды — не задан;
-- звук — включён;
-- тема — «Графит»;
-- обучение при запуске — включено;
-- snooze — 5 минут;
-- нативные уведомления — включены;
-- показывать окно при напоминании — включено;
-- always-on-top — выключен;
-- старт свёрнутым — выключен.
+Snooze only moves the current signal. The regular interval is not changed. A
+global pause stops every timer and preserves the remaining time. Individual
+pause works independently and survives a global resume until you resume it
+explicitly. After sleep or hibernation the app does not replay missed
+notifications; it fires once and schedules the next cycle from the current time.
 
----
+#### Water and the workday
 
-## Архитектура
+Water settings include:
+
+- bottle volume;
+- workday start: fixed time or app launch;
+- workday end;
+- optional daily water limit.
+
+Without a daily limit the bottle volume is the daily target. With a limit (for
+example 2 L), the whole limit is spread across the workday and the app reminds
+you to refill the bottle when there is not enough water left for the next
+portion. If the app is launched after a fixed start time, only the remaining part
+of the workday is used. The water interval is calculated automatically from the
+remaining volume and remaining time; there is no separate water interval field.
+
+Each practice completion counts one portion. The daily plan resets on the next
+calendar day. If a practice is not confirmed, it still finishes automatically and
+the water portion is counted.
+
+#### Practice sessions
+
+- Water practice: 60 seconds.
+- Stretch practice: 120 seconds.
+- Eye practice: 20 seconds.
+
+The practice card shows a countdown and a “Done” button. If time runs out, the
+practice closes automatically and the related water portion is recorded.
+
+#### Language
+
+The language switch sits in the header between Pause and Settings. The choice is
+saved and applies to the interface, reminder labels, practice instructions,
+notifications, tray menu and window title. Russian is the default; English is
+available everywhere.
+
+#### Updates
+
+The app checks the latest public GitHub release on startup and on demand. The
+footer shows the current version; clicking it opens the changelog. A manual check
+shows its result in a small toast. If a newer release exists, an update dialog
+shows the version transition and release notes. “Update” opens the release page
+in the system browser. Update checking uses the public GitHub API and is not a
+signed auto-updater.
+
+#### Guide
+
+The five-page guide is shown on startup by default. It explains the three cards,
+water and the workday, status colors, automatic practice completion and settings.
+You can reopen it from Settings or disable it on startup.
+
+### Defaults
+
+- water — every 60 minutes, about 200 ml per portion;
+- stretch — every 45 minutes;
+- eyes — every 20 minutes, disabled by default;
+- snooze — 5 minutes;
+- bottle — 0.5 L;
+- water workday — 10:00–18:00;
+- daily water limit — not set;
+- sound and native notifications — enabled;
+- show window on reminder — enabled;
+- always-on-top — disabled;
+- minimized start — disabled;
+- guide on startup — enabled;
+- theme — Graphite;
+- language — Russian.
+
+### Tech stack
+
+- **Tauri 2** desktop shell.
+- **Rust** backend: timers, pause/snooze state, water planning, tray and notifications.
+- **React + TypeScript + Vite** frontend.
+- Typed custom i18n layer without an extra i18n dependency.
+- CSS themes and SVG icons without a UI component library.
+
+### Project structure
 
 ```text
-┌──────────────────────────────┐
-│ React / TypeScript           │
-│ только отображение состояния │
-└──────────────┬───────────────┘
-               │ invoke() / listen()
-┌──────────────▼───────────────┐
-│ Tauri commands               │
-└──────────────┬───────────────┘
-               │
-┌──────────────▼───────────────┐
-│ AppCore (Rust)               │
-│ ├─ RuntimeState + Mutex      │
-│ ├─ timer tasks (tokio)       │
-│ ├─ tray                      │
-│ ├─ native notifications      │
-│ └─ settings store            │
-└──────────────────────────────┘
+src/
+  App.tsx                    layout, language switch, dialogs
+  i18n.tsx                   RU/EN dictionaries and formatting helpers
+  types.ts                   DTOs matching Rust structures
+  update.ts                  GitHub release check
+  hooks/useAppState.ts       state loading and events
+  hooks/useUpdateChecker.ts  auto/manual update check state
+  components/
+    ReminderCard.tsx         card, timer, ring and practice
+    SettingsPanel.tsx        settings form and validation
+    Tutorial.tsx             5-page guide
+    SelectMenu.tsx           themed dropdowns
+    TimePicker.tsx           themed HH/MM picker
+    Toast.tsx                animated update-check popup
+    ScrollRegion.tsx         scroll mask fade
+    DialogFrame.tsx          shared modal shell
+    ChangelogDialog.tsx
+    UpdateDialog.tsx
+    Icons.tsx
+  styles.css                 themes, animations and responsive layout
+
+src-tauri/
+  src/state.rs               timer state machine, water plan, tests
+  src/core.rs                commands, commits and persistence
+  src/settings.rs            settings, language and validation
+  src/timer.rs               tokio timer tasks
+  src/tray.rs                localized tray menu
+  src/notifications.rs       native notifications
+  src/sound.rs               cross-platform sound fallback
+  src/external.rs            safe opening of release links
+  tauri.conf.json
+  capabilities/default.json
 ```
 
-### Rust-модули
+### Development
 
-- `state.rs` — DTO и чистая логика таймеров.
-- `core.rs` — общее состояние, команды, события, синхронизация задач.
-- `timer.rs` — `tokio`-задачи и секундный ticker.
-- `settings.rs` — валидация и сохранение настроек.
-- `tray.rs` — нативное меню системного трея.
-- `notifications.rs` — уведомления и управление окном.
-- `sound.rs` — системный сигнал для режима без нативных уведомлений.
-- `commands.rs` — Tauri-команды.
-- `lib.rs` / `main.rs` — точка входа.
+Requirements:
 
-### Frontend-модули
-
-- `api.ts` — типизированные обёртки над `invoke`.
-- `types.ts` — DTO, совпадающие с Rust-структурами.
-- `hooks/useAppState.ts` — загрузка состояния и подписка на события.
-- `components/ReminderCard.tsx` — строка напоминания и таймер практики.
-- `components/SettingsPanel.tsx` — форма настроек с валидацией.
-- `components/Icons.tsx` — встроенные SVG-иконки без UI-библиотек.
-- `components/SelectMenu.tsx` — кастомные выпадающие меню с порталом и анимацией.
-- `components/TimePicker.tsx` — тематический выбор часов и минут для рабочего дня.
-- `components/Toast.tsx` — всплывающие уведомления с плавным появлением и закрытием.
-- `components/ScrollRegion.tsx` — mask-затухание на краях скролла.
-- `components/Tutorial.tsx` — обучение из 5 страниц с пролистыванием.
-- `i18n.tsx` — русский и английский словари, форматирование дат, объёмов и чисел.
-- `update.ts`, `hooks/useUpdateChecker.ts` — проверка GitHub Releases и состояние диалога.
-- `App.tsx` — компоновка интерфейса, переключение языка и темы.
-- `styles.css` — три тёмные схемы, адаптивные стили и анимации.
-
-### События
-
-| Событие | Назначение |
-| --- | --- |
-| `state-updated` | Любое изменение состояния |
-| `reminder-fired` | Сработало напоминание: `{ kind, firedAt, message }` |
-| `timer-tick` | Оставшееся время таймеров и практик раз в секунду, только для видимого окна |
-
----
-
-## Поведение
-
-### Пауза
-
-При глобальной паузе оставшееся время замораживается. После продолжения таймер
-запускается с этого же остатка. Если дедлайн уже прошёл, используется полный
-интервал.
-
-У каждого напоминания есть отдельная кнопка паузы. Она сохраняет остаток именно
-этого таймера. Такая пауза не снимается общей кнопкой «Продолжить» — вернуть
-таймер можно только его собственной кнопкой.
-
-### Цвета статусов
-
-Текстовые плашки статусов не используются. Состояние каждого таймера
-показывает обводка вокруг его иконки:
-
-- зелёная — таймер активен;
-- серая — индивидуальная или общая пауза;
-- янтарная — напоминание отложено;
-- приглушённая — таймер выключен.
-
-При запуске показывается короткий туториал по этим цветам. Показ отключается
-в настройках, там же есть кнопка, чтобы открыть обучение повторно.
-
-### Практика после сигнала
-
-Когда основной таймер срабатывает, в строке появляется короткий таймер
-выполнения:
-
-- глаза — 20 секунд взгляда вдаль;
-- разминка — 2 минуты движения;
-- вода — около минуты на спокойную порцию.
-
-Во время практики квадратная обводка вокруг иконки становится индикатором
-прогресса: цветной контур уменьшается по мере выполнения. Отдельного
-горизонтального прогресс-бара нет. Практику можно завершить кнопкой «Готово».
-Основной интервал при этом уже запланирован дальше и не сбрасывается.
-
-### Учёт воды и рабочий день
-
-В настройках воды задаются:
-
-- объём бутылки;
-- начало рабочего дня: с момента запуска приложения или фиксированное время;
-- конец рабочего дня;
-- необязательный дневной лимит воды.
-
-Бутылка расходуется по факту нажатия «Готово» на водной практике. В карточке
-показываются выпитое количество, остаток, текущая бутылка и расчётное время
-завершения.
-
-- Без дневного лимита целью является объём бутылки. Он равномерно
-  распределяется до конца рабочего дня.
-- С дневным лимитом (например, 2 л) приложение распределяет весь лимит по
-  рабочему дню и напоминает наполнить бутылку, когда в ней не хватает воды
-  на следующую порцию.
-- Если приложение запущено позже фиксированного начала, оставшийся объём
-  распределяется на оставшуюся часть рабочего дня.
-- Интервал воды рассчитывается автоматически из оставшегося объёма и времени,
-  а не берётся из отдельного поля.
-- В конце рабочего дня план завершается; на следующий день начинается новый
-  расчёт.
-
-### Язык
-
-Язык переключается в шапке между паузой и настройками и сохраняется. Вместе с
-интерфейсом переводятся названия карточек, тексты практик, уведомления, меню
-трея и заголовок окна. Доступны русский и английский.
-
-### Проверка обновлений
-
-Версия приложения отображается в правом нижнем углу. По нажатию открывается
-changelog. Обновления проверяются автоматически при старте и вручную через
-GitHub Releases. Результат ручной проверки показывается во всплывающем попапе,
-а кнопка «Обновить» в диалоге открывает страницу загрузки релиза в системном
-браузере.
-
-### Snooze
-
-Отложение не меняет основной интервал. После срабатывания отложенного
-напоминания снова планируется обычный интервал. Snooze недоступен при
-глобальной паузе и для выключенного напоминания.
-
-### Изменение интервала
-
-Смена интервала сбрасывает таймер этого типа от текущего момента. Включение
-напоминания запускает полный интервал, выключение немедленно отменяет задачу.
-
-### Сон и пробуждение
-
-Планировщик просыпается не реже раза в 30 секунд и сверяется с системными
-часами. После долгого сна показывается одно напоминание, а следующее
-планируется через полный интервал. Пропущенные срабатывания не накапливаются.
-
-### Перезапуск
-
-Настройки сохраняются, точные дедлайны — нет. После запуска включённые
-напоминания начинают новые интервалы. Глобальная пауза и выбранная цветовая
-тема сохраняются.
-
-### Прокрутка и темы
-
-Список напоминаний и форма настроек прокручиваются внутри своих областей.
-Верхний и нижний край при прокрутке плавно растворяются через CSS `mask-image`,
-а слой `backdrop-filter` добавляет мягкое размытие. Скроллбары скрыты, но
-прокрутка колесом, тачпадом и клавиатурой работает.
-
-Темы меняются в настройках: «Графит», «Хвоя», «Слива». Переключение
-предпросматривается сразу и сохраняется вместе с остальными настройками.
-
-### Закрытие окна
-
-Кнопка закрытия скрывает окно в трей. Полный выход — только через «Выход» в
-меню трея.
-
----
-
-## Откуда взяты ориентиры
-
-Приложение не ставит диагноз и не заменяет консультацию врача. Значения по
-умолчанию собраны из распространённых рекомендаций:
-
-- **Глаза:** правило 20–20–20 Американской академии офтальмологии — каждые
-  20 минут смотреть 20 секунд на объект примерно в 6 метрах (20 футах).
-- **Вода:** EFSA указывает адекватное потребление воды около 2,0 л/сут для
-  женщин и 2,5 л/сут для мужчин с учётом воды из пищи. Приложение использует
-  осторожный ориентир: около 200 мл за подход и один подход в час в течение
-  рабочего дня. Потребность зависит от веса, климата, нагрузок и здоровья.
-- **Движение:** ВОЗ рекомендует ограничивать малоподвижное время и заменять его
-  движением любой интенсивности. Конкретные 45 минут и 2 минуты — практичный
-  рабочий ориентир, а не строгая клиническая норма.
-- **Порция воды:** 40% объёма бутылки, ограниченные диапазоном 150–250 мл.
-  В интерфейсе порция подписывается примерным числом глотков из расчёта
-  около 25 мл на спокойный глоток. Это ориентир, а не медицинская норма.
-
-Все интервалы можно изменить в настройках под свой режим.
-
----
-
-## Быстрый старт
-
-### Требования
+- Rust stable;
+- Node.js 20.19+;
+- Tauri prerequisites for your platform.
 
 #### Windows
 
 - Windows 10/11.
-- [Rust stable](https://rustup.rs/).
-- Node.js 20.19+.
-- **Microsoft C++ Build Tools** с компонентом
-  **Desktop development with C++** и Windows SDK.
 - WebView2 Runtime.
+- Visual Studio Build Tools with **Desktop development with C++** and the Windows SDK.
 
-C++ Build Tools нужны не для кода проекта, а для системного компоновщика
-`link.exe`: Rust на Windows использует MSVC toolchain для сборки `.exe`.
-
-Если Visual Studio Community уже установлена, откройте **Visual Studio
-Installer** → **Изменить** → **Разработка классических приложений на C++** →
-установите MSVC v143 и Windows SDK.
+If `link.exe` is missing, install the MSVC v143 toolchain and Windows SDK from
+Visual Studio Installer.
 
 #### macOS
 
@@ -366,7 +199,7 @@ Installer** → **Изменить** → **Разработка классиче
 xcode-select --install
 ```
 
-Также нужны Rust stable и Node.js 20.19+.
+Rust stable and Node.js are also required.
 
 #### Linux
 
@@ -386,24 +219,307 @@ sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file \
   libxdo-devel libappindicator-gtk3-devel librsvg2-devel dbus-devel
 ```
 
-Трей на Linux использует AppIndicator, уведомления — системный
-notification daemon, а ссылки открываются через `xdg-open`. Эти ветки кода
-учтены, а Linux-сборка дополнительно проверяется в GitHub Actions
-(`.github/workflows/ci.yml`).
+The tray uses AppIndicator on Linux, notifications need a running notification
+daemon, and links are opened with `xdg-open`. The Linux build is checked by the
+GitHub Actions workflow in `.github/workflows/ci.yml`.
 
-### Установка и запуск
+#### Run
 
 ```bash
 npm install
 npm run tauri dev
 ```
 
-Первая сборка может занять несколько минут: Rust компилирует зависимости.
+`npm run dev` starts only the Vite frontend. Use `npm run tauri dev` for Tauri
+commands and events.
 
-> `npm run dev` запускает только Vite-фронтенд. Для команд Tauri и событий
-> нужно запускать `npm run tauri dev`.
+#### Build
 
-### Сборка установщика
+```bash
+npm run tauri build
+```
+
+Output:
+
+- Windows: `src-tauri/target/release/bundle/`
+- macOS: `.dmg` / `.app`
+- Linux: `.deb` / `.AppImage` / `.rpm`, depending on the target.
+
+### Tests and checks
+
+```bash
+cd src-tauri
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+The Rust side is covered by 22 tests, including scheduling, pause/resume,
+snooze, water portions, refill reminders, automatic practice completion,
+settings migration and English reminder text.
+
+### Data
+
+Settings and the water plan are stored in the Tauri store:
+
+- Windows: `%APPDATA%\com.remindme.desktop\`
+- macOS: `~/Library/Application Support/com.remindme.desktop/`
+- Linux: `~/.local/share/com.remindme.desktop/`
+
+The primary file is `remindme-settings.json`. It contains the settings and the
+current water plan.
+
+### Platform notes
+
+- Linux tray behavior depends on the desktop environment and AppIndicator.
+- Linux notifications require a notification daemon.
+- Sound falls back to `canberra-gtk-play`, `paplay` or `aplay` on Linux.
+- GitHub API rate limits can temporarily block update checks.
+- The app is not code-signed in this repository; the browser download is opened
+  for manual installation.
+
+---
+
+## Русский
+
+**RemindMe** — компактное настольное приложение для Windows, macOS и Linux,
+которое помогает делать короткие паузы во время работы:
+
+- напоминает выпить воды;
+- предлагает встать и размяться;
+- по желанию напоминает об отдыхе глаз.
+
+Приложение живёт в системном трее и не зависит от активности окна. Текущая
+версия — **0.3.0**.  
+Репозиторий: <https://github.com/HildeyDeer/RemindMe>
+
+### Возможности
+
+- Три типа напоминаний: вода, разминка и отдых глаз.
+- Отдельное включение и выключение каждого типа.
+- Глобальная пауза и продолжение с сохранением остатка.
+- Индивидуальная пауза каждого таймера.
+- Snooze от 1 до 1440 минут; по умолчанию 5 минут, основной интервал не меняется.
+- Сброс одного таймера.
+- Короткая практика после напоминания с обратным отсчётом.
+- Квадратная обводка статуса вокруг иконки, которая плавно уменьшается и во
+  время основного таймера, и во время практики.
+- Мягкая пульсация основного таймера в последнюю минуту.
+- Автоматическое завершение практики по истечении времени, даже без кнопки
+  «Готово».
+- Рабочий день для воды: фиксированное начало или запуск приложения,
+  настраиваемый конец и необязательный дневной лимит.
+- Объём бутылки распределяется по оставшейся части рабочего дня; при дневном
+  лимите появляются напоминания наполнить бутылку.
+- Русский и английский интерфейс с переключателем языка в шапке.
+- Локализованные уведомления, меню трея и заголовок окна.
+- Кнопка версии с changelog и проверкой обновлений GitHub.
+- Результат ручной проверки обновлений показывается во всплывающем попапе и не
+  ломает вёрстку.
+- Обучение из 5 страниц: напоминания, вода и рабочий день, статусы, практика и
+  настройки.
+- Три тёмные темы: «Графит», «Хвоя», «Слива».
+- Нативные уведомления, звук, работа в трее и always-on-top.
+- Запуск свёрнутым и закрытие в трей.
+- Кастомные тематические выпадающие меню и выборы времени с анимацией открытия
+  и закрытия.
+- В прокручиваемых областях используется mask-затухание без blur.
+- Linux-сборка дополнительно проверяется в GitHub Actions.
+
+### Как это работает
+
+#### Напоминания и статусы
+
+Вся логика таймеров находится в Rust. React только отображает состояние и
+отправляет команды. Цвет квадратной обводки показывает состояние:
+
+- **зелёный** — таймер активен и запланирован;
+- **серый** — пауза, оставшееся время сохранено;
+- **янтарный** — напоминание отложено;
+- **приглушённый** — напоминание выключено.
+
+Обводка также показывает прогресс: плавно уменьшается во время основного
+отсчёта, сбрасывается на новом цикле и снова уменьшается во время практики.
+
+Snooze переносит только текущий сигнал и не меняет регулярный интервал.
+Глобальная пауза останавливает все таймеры и сохраняет остаток. Индивидуальная
+пауза переживает глобальное продолжение, пока её не снимут явно. После сна или
+гибернации приложение не проигрывает пропущенные уведомления очередью:
+срабатывает один раз, а следующий цикл считается от текущего времени.
+
+#### Вода и рабочий день
+
+В настройках воды задаются:
+
+- объём бутылки;
+- начало рабочего дня: фиксированное время или запуск приложения;
+- конец рабочего дня;
+- необязательный дневной лимит воды.
+
+Без дневного лимита целью является объём бутылки. С лимитом (например, 2 л)
+весь лимит распределяется по рабочему дню, а приложение напоминает наполнить
+бутылку, когда в ней не хватает воды на следующую порцию. Если приложение
+запущено позже фиксированного начала, распределяется только оставшаяся часть
+рабочего дня. Интервал воды рассчитывается автоматически из оставшегося объёма
+и времени; отдельного поля интервала воды нет.
+
+Каждое завершение практики засчитывает одну порцию. Дневной план сбрасывается
+на следующий календарный день. Если практику не подтвердили, она всё равно
+завершается автоматически, а порция воды учитывается.
+
+#### Практики
+
+- Вода — 60 секунд.
+- Разминка — 120 секунд.
+- Глаза — 20 секунд.
+
+В карточке практики есть обратный отсчёт и кнопка «Готово». Когда время
+заканчивается, практика закрывается сама, а порция воды записывается.
+
+#### Язык
+
+Переключатель языка находится в шапке между «Паузой» и настройками. Выбор
+сохраняется и применяется к интерфейсу, названиям карточек, текстам практик,
+уведомлениям, меню трея и заголовку окна. По умолчанию используется русский;
+английский доступен во всех основных сценариях.
+
+#### Обновления
+
+Приложение проверяет последний публичный релиз GitHub при запуске и вручную.
+Версия показана в правом нижнем углу; по нажатию открывается changelog.
+Результат ручной проверки появляется в небольшом всплывающем попапе. Если
+доступна новая версия, открывается диалог с переходом версий и release notes.
+Кнопка «Обновить» открывает страницу релиза в системном браузере. Проверка
+использует публичный GitHub API и не является подписанным автообновлением.
+
+#### Обучение
+
+Обучение из 5 страниц показывается при запуске по умолчанию. Оно объясняет три
+карточки, воду и рабочий день, цвета статусов, автоматическое завершение
+практики и настройки. Его можно открыть повторно из настроек или отключить
+показ при запуске.
+
+### Значения по умолчанию
+
+- вода — каждые 60 минут, порция около 200 мл;
+- разминка — каждые 45 минут;
+- глаза — каждые 20 минут, по умолчанию выключены;
+- snooze — 5 минут;
+- бутылка — 0,5 л;
+- рабочий день воды — 10:00–18:00;
+- дневной лимит воды — не задан;
+- звук и системные уведомления — включены;
+- показывать окно при срабатывании — включено;
+- always-on-top — выключено;
+- запуск свёрнутым — выключен;
+- обучение при запуске — включено;
+- тема — «Графит»;
+- язык — русский.
+
+### Стек
+
+- **Tauri 2** как настольная оболочка.
+- **Rust** — таймеры, паузы, snooze, планирование воды, трей и уведомления.
+- **React + TypeScript + Vite** — интерфейс.
+- Собственный типизированный i18n-слой без дополнительной зависимости.
+- CSS-темы и SVG-иконки без UI-библиотеки.
+
+### Структура проекта
+
+```text
+src/
+  App.tsx                    компоновка, переключение языка, диалоги
+  i18n.tsx                   словари RU/EN и форматирование
+  types.ts                   DTO, совпадающие с Rust-структурами
+  update.ts                  проверка релизов GitHub
+  hooks/useAppState.ts       загрузка состояния и события
+  hooks/useUpdateChecker.ts  авто/ручная проверка обновлений
+  components/
+    ReminderCard.tsx         карточка, таймер, обводка и практика
+    SettingsPanel.tsx        настройки и валидация
+    Tutorial.tsx             обучение из 5 страниц
+    SelectMenu.tsx           тематические выпадающие меню
+    TimePicker.tsx           тематический выбор HH:MM
+    Toast.tsx                анимированный попап проверки обновлений
+    ScrollRegion.tsx         mask-затухание при прокрутке
+    DialogFrame.tsx          общая оболочка модалок
+    ChangelogDialog.tsx
+    UpdateDialog.tsx
+    Icons.tsx
+  styles.css                 темы, анимации и адаптивная вёрстка
+
+src-tauri/
+  src/state.rs               состояние таймеров, план воды, тесты
+  src/core.rs                команды, сохранение состояния
+  src/settings.rs            настройки, язык и валидация
+  src/timer.rs               задачи tokio
+  src/tray.rs                локализованное меню трея
+  src/notifications.rs       системные уведомления
+  src/sound.rs               звук с fallback для платформ
+  src/external.rs            безопасное открытие ссылок релиза
+  tauri.conf.json
+  capabilities/default.json
+```
+
+### Разработка
+
+Требования:
+
+- Rust stable;
+- Node.js 20.19+;
+- системные зависимости Tauri для вашей платформы.
+
+#### Windows
+
+- Windows 10/11.
+- WebView2 Runtime.
+- Visual Studio Build Tools с компонентом **Desktop development with C++** и
+  Windows SDK.
+
+Если отсутствует `link.exe`, установите MSVC v143 и Windows SDK через Visual
+Studio Installer.
+
+#### macOS
+
+```bash
+xcode-select --install
+```
+
+Также нужны Rust stable и Node.js.
+
+#### Linux
+
+Debian/Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
+  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+  libdbus-1-dev
+```
+
+Fedora:
+
+```bash
+sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file \
+  libxdo-devel libappindicator-gtk3-devel librsvg2-devel dbus-devel
+```
+
+На Linux трей использует AppIndicator, уведомления — системный notification
+daemon, а ссылки открываются через `xdg-open`. Linux-сборка проверяется в
+GitHub Actions (`.github/workflows/ci.yml`).
+
+#### Запуск
+
+```bash
+npm install
+npm run tauri dev
+```
+
+`npm run dev` запускает только Vite-фронтенд. Для команд Tauri и событий нужен
+`npm run tauri dev`.
+
+#### Сборка
 
 ```bash
 npm run tauri build
@@ -415,9 +531,7 @@ npm run tauri build
 - macOS: `.dmg` / `.app`
 - Linux: `.deb` / `.AppImage` / `.rpm` — в зависимости от цели.
 
----
-
-## Тесты
+### Тесты и проверки
 
 ```bash
 cd src-tauri
@@ -426,146 +540,26 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-Покрыто 22 тестами:
+Rust-часть покрыта 22 тестами: расписание, пауза/resume, snooze, порции воды,
+напоминания о наполнении бутылки, автоматическое завершение практики, миграция
+настроек и английские тексты напоминаний.
 
-- начальное расписание;
-- срабатывание без дублей;
-- запуск таймера практики;
-- истечение практики без сброса следующего напоминания;
-- перепланирование следующего дедлайна;
-- отсутствие накопления после сна;
-- глобальная пауза и resume с сохранением остатка;
-- индивидуальная пауза, которая переживает глобальный resume;
-- fallback на полный интервал после просроченного дедлайна;
-- snooze;
-- запрет snooze при паузах;
-- отмена старого поколения таймера при смене интервала;
-- отмена таймера и практики при выключении;
-- расчёт порции воды от бутылки;
-- списание порции воды после завершения практики;
-- сброс дневного плана воды на следующий день;
-- напоминание о наполнении бутылки при дневном лимите;
-- перенос настроек из версии без рабочего дня;
-- независимость режима «с запуска приложения» от фиксированного времени начала;
-- английские тексты напоминаний и практик;
-- автоматическое завершение практики;
-- завершение практики;
-- правило 20 секунд для глаз.
+### Данные
 
-Фронтенд проверяется через strict TypeScript:
-
-```bash
-npm run build
-```
-
-Отдельные frontend-тесты не критичны: во фронтенде нет логики планирования.
-Он только отображает состояние, отправляет команды и слушает события.
-
----
-
-## Структура проекта
-
-```text
-.
-├── src/
-│   ├── api.ts
-│   ├── types.ts
-│   ├── version.ts
-│   ├── changelog.ts
-│   ├── update.ts
-│   ├── hooks/
-│   │   ├── useAppState.ts
-│   │   └── useUpdateChecker.ts
-│   ├── components/
-│   │   ├── ChangelogDialog.tsx
-│   │   ├── DialogFrame.tsx
-│   │   ├── Icons.tsx
-│   │   ├── ReminderCard.tsx
-│   │   ├── ScrollRegion.tsx
-│   │   ├── SettingsPanel.tsx
-│   │   ├── Tutorial.tsx
-│   │   └── UpdateDialog.tsx
-│   ├── App.tsx
-│   ├── main.tsx
-│   └── styles.css
-├── src-tauri/
-│   ├── capabilities/default.json
-│   ├── icons/
-│   ├── src/
-│   │   ├── main.rs
-│   │   ├── lib.rs
-│   │   ├── commands.rs
-│   │   ├── core.rs
-│   │   ├── state.rs
-│   │   ├── timer.rs
-│   │   ├── settings.rs
-│   │   ├── sound.rs
-│   │   ├── external.rs
-│   │   ├── tray.rs
-│   │   └── notifications.rs
-│   ├── Cargo.toml
-│   ├── build.rs
-│   └── tauri.conf.json
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
-└── README.md
-```
-
----
-
-## Команды Tauri
-
-| Команда | Аргументы | Результат |
-| --- | --- | --- |
-| `get_state` | — | `AppStateDto` |
-| `get_settings` | — | `SettingsDto` |
-| `open_external_url` | `url` | — |
-| `update_settings` | `settings` | `AppStateDto` |
-| `pause_all` | — | `AppStateDto` |
-| `resume_all` | — | `AppStateDto` |
-| `set_reminder_paused` | `kind`, `paused` | `AppStateDto` |
-| `complete_activity` | `kind` | `AppStateDto` |
-| `snooze` | `kind`, `minutes?` | `AppStateDto` |
-| `reset_timer` | `kind` | `AppStateDto` |
-| `toggle_reminder` | `kind`, `enabled` | `AppStateDto` |
-
-Ошибки возвращаются как `Result<_, String>` с понятным русским текстом.
-
----
-
-## Хранение настроек
-
-Файл `remindme-settings.json` находится в каталоге данных приложения:
+Настройки и план воды хранятся в Tauri store:
 
 - Windows: `%APPDATA%\com.remindme.desktop\`
 - macOS: `~/Library/Application Support/com.remindme.desktop/`
 - Linux: `~/.local/share/com.remindme.desktop/`
 
-При повреждённом файле приложение использует настройки по умолчанию.
+Основной файл — `remindme-settings.json`. В нём находятся настройки и текущий
+план воды.
 
----
+### Особенности платформ
 
-## Ограничения
-
-- Точность срабатывания зависит от системных таймеров; после сна возможна
-  задержка до ~30 секунд, но без накопления пропущенных уведомлений.
-- На Linux поведение клика по tray-иконке зависит от окружения и AppIndicator.
-- На Linux для уведомлений нужен работающий notification daemon; звук зависит
-  от наличия `canberra-gtk-play`, `paplay` или `aplay`.
-- Проверка обновлений использует публичный GitHub API и зависит от доступности
-  сети и лимитов GitHub.
-- На Windows нативные тосты в dev-режиме могут отличаться от поведения
-  установленного приложения.
-- Звук выключенного нативного уведомления управляется системой; приложение
-  управляет звуком создаваемых им уведомлений и запасным системным сигналом.
-- `startMinimized` применяется при следующем запуске.
-- Автозапуск через `tauri-plugin-autostart` пока не подключён.
-- Рекомендации носят общий характер и не учитывают индивидуальные медицинские
-  ограничения.
-
----
-
-## Лицензия
-
-MIT. См. [LICENSE](LICENSE).
+- Поведение трея на Linux зависит от окружения и AppIndicator.
+- Для уведомлений на Linux нужен работающий notification daemon.
+- Звук на Linux использует fallback: `canberra-gtk-play`, `paplay` или `aplay`.
+- GitHub API может временно ограничивать проверку обновлений.
+- Приложение в этом репозитории не подписано; для установки открывается
+  страница загрузки релиза в браузере.

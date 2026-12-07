@@ -1419,6 +1419,20 @@ p {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-top, 0px),
+    #000 calc(100% - var(--fade-bottom, 0px)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-top, 0px),
+    #000 calc(100% - var(--fade-bottom, 0px)),
+    transparent 100%
+  );
 }
 
 .time-option {
@@ -1605,7 +1619,8 @@ p {
 }
 
 .select-option.is-selected {
-  color: var(--accent);
+  color: var(--ink);
+  background: var(--surface-press);
 }
 
 .select-option svg {
@@ -1634,12 +1649,32 @@ p {
   }
 }
 
-.workday-controls > .select-menu {
-  max-width: 155px;
+.select-popup.is-closing,
+.time-popup.is-closing {
+  pointer-events: none;
+  animation: select-pop-out 160ms ease-in both;
+}
+
+@keyframes select-pop-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+.workday-controls .select-menu {
+  flex: 0 0 152px;
+  width: 152px;
+  max-width: 152px;
 }
 
 .workday-controls .select-trigger {
-  max-width: 155px;
+  width: 100%;
+  max-width: none;
 }
 
 .workday-controls .select-trigger span:first-child {

@@ -9,7 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { CheckIcon, ChevronDownIcon } from "./Icons";
+import { ChevronDownIcon } from "./Icons";
 
 export interface SelectOption<T extends string | number> {
   value: T;
@@ -45,10 +45,13 @@ export function SelectMenu<T extends string | number>({
   className = ""
 }: SelectMenuProps<T>) {
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [position, setPosition] = useState<PopupPosition | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<number | null>(null);
+  const closingRef = useRef(false);
   const listboxId = useId();
   const selectedIndex = Math.max(
     0,
@@ -56,24 +59,44 @@ export function SelectMenu<T extends string | number>({
   );
   const selected = options[selectedIndex];
 
+  function clearCloseTimer() {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }
+
   function openMenu() {
     if (disabled) {
       return;
     }
+    clearCloseTimer();
+    closingRef.current = false;
+    setClosing(false);
     setActiveIndex(selectedIndex);
     setOpen(true);
   }
 
-  function closeMenu(focusTrigger = false) {
-    setOpen(false);
-    if (focusTrigger) {
-      triggerRef.current?.focus();
+  function beginClose(focusTrigger = false) {
+    if (!open || closingRef.current) {
+      return;
     }
+    closingRef.current = true;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      closingRef.current = false;
+      setOpen(false);
+      setClosing(false);
+      if (focusTrigger) {
+        triggerRef.current?.focus();
+      }
+    }, 160);
   }
 
   function choose(option: SelectOption<T>) {
     onChange(option.value);
-    closeMenu(true);
+    beginClose(true);
   }
 
   useLayoutEffect(() => {
@@ -130,7 +153,7 @@ export function SelectMenu<T extends string | number>({
       ) {
         return;
       }
-      closeMenu();
+      beginClose();
     };
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -145,7 +168,7 @@ export function SelectMenu<T extends string | number>({
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        closeMenu(true);
+        beginClose(true);
         return;
       }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -174,6 +197,8 @@ export function SelectMenu<T extends string | number>({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [activeIndex, open, options]);
 
+  useEffect(() => clearCloseTimer, []);
+
   function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (
       !open &&
@@ -199,7 +224,7 @@ export function SelectMenu<T extends string | number>({
         aria-controls={open ? listboxId : undefined}
         aria-expanded={open}
         disabled={disabled}
-        onClick={() => (open ? closeMenu() : openMenu())}
+        onClick={() => (open ? beginClose() : openMenu())}
         onKeyDown={onTriggerKeyDown}
       >
         <span>{selected?.label ?? ""}</span>
@@ -214,7 +239,7 @@ export function SelectMenu<T extends string | number>({
             id={listboxId}
             role="listbox"
             aria-label={ariaLabel}
-            className={`select-popup ${position.above ? "is-above" : ""}`}
+            className={`select-popup ${position.above ? "is-above" : ""} ${closing ? "is-closing" : ""}`}
             style={
               {
                 left: position.left,
@@ -240,7 +265,6 @@ export function SelectMenu<T extends string | number>({
                   onClick={() => choose(option)}
                 >
                   <span>{option.label}</span>
-                  {isSelected && <CheckIcon size={14} />}
                 </button>
               );
             })}

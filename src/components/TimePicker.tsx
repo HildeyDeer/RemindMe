@@ -38,6 +38,37 @@ function formatTime(minutes: number): string {
     .padStart(2, "0")}`;
 }
 
+function updateFade(
+  list: HTMLDivElement | null,
+  setFade: (value: { top: string; bottom: string }) => void
+) {
+  if (!list) {
+    return;
+  }
+  const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+  setFade({
+    top: list.scrollTop > 2 ? "14px" : "0px",
+    bottom: list.scrollTop < maxScroll - 2 ? "14px" : "0px"
+  });
+}
+
+function centerOption(
+  list: HTMLDivElement | null,
+  option: HTMLButtonElement | null
+) {
+  if (!list || !option) {
+    return;
+  }
+  const listRect = list.getBoundingClientRect();
+  const optionRect = option.getBoundingClientRect();
+  const top =
+    optionRect.top -
+    listRect.top +
+    list.scrollTop -
+    (list.clientHeight - optionRect.height) / 2;
+  list.scrollTop = Math.max(0, top);
+}
+
 export function TimePicker({
   value,
   onChange,
@@ -46,25 +77,53 @@ export function TimePicker({
   disabled = false
 }: TimePickerProps) {
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [position, setPosition] = useState<PopupPosition | null>(null);
+  const [hourFade, setHourFade] = useState({ top: "0px", bottom: "0px" });
+  const [minuteFade, setMinuteFade] = useState({ top: "0px", bottom: "0px" });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+  const hourListRef = useRef<HTMLDivElement>(null);
+  const minuteListRef = useRef<HTMLDivElement>(null);
   const hourRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const minuteRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const closeTimer = useRef<number | null>(null);
+  const closingRef = useRef(false);
   const hour = Math.floor(value / 60);
   const minute = value % 60;
 
-  function openMenu() {
-    if (!disabled) {
-      setOpen(true);
+  function clearCloseTimer() {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
     }
   }
 
-  function closeMenu(focusTrigger = false) {
-    setOpen(false);
-    if (focusTrigger) {
-      triggerRef.current?.focus();
+  function openMenu() {
+    if (disabled) {
+      return;
     }
+    clearCloseTimer();
+    closingRef.current = false;
+    setClosing(false);
+    setOpen(true);
+  }
+
+  function beginClose(focusTrigger = false) {
+    if (!open || closingRef.current) {
+      return;
+    }
+    closingRef.current = true;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      closingRef.current = false;
+      setOpen(false);
+      setClosing(false);
+      if (focusTrigger) {
+        triggerRef.current?.focus();
+      }
+    }, 160);
   }
 
   useLayoutEffect(() => {
@@ -123,7 +182,7 @@ export function TimePicker({
       ) {
         return;
       }
-      closeMenu();
+      beginClose();
     };
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -135,18 +194,31 @@ export function TimePicker({
       return;
     }
 
-    hourRefs.current[hour]?.scrollIntoView({ block: "center" });
-    minuteRefs.current[minute]?.scrollIntoView({ block: "center" });
+    const align = () => {
+      centerOption(hourListRef.current, hourRefs.current[hour] ?? null);
+      centerOption(minuteListRef.current, minuteRefs.current[minute] ?? null);
+      updateFade(hourListRef.current, setHourFade);
+      updateFade(minuteListRef.current, setMinuteFade);
+    };
+    align();
+    const frame = window.requestAnimationFrame(align);
+    const timeout = window.setTimeout(align, 60);
 
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        closeMenu(true);
+        beginClose(true);
       }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timeout);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [open, hour, minute]);
+
+  useEffect(() => clearCloseTimer, []);
 
   function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (
@@ -166,7 +238,7 @@ export function TimePicker({
 
   function chooseMinute(nextMinute: number) {
     onChange(hour * 60 + nextMinute);
-    closeMenu(true);
+    beginClose(true);
   }
 
   return (
@@ -180,7 +252,7 @@ export function TimePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
-        onClick={() => (open ? closeMenu() : openMenu())}
+        onClick={() => (open ? beginClose() : openMenu())}
         onKeyDown={onTriggerKeyDown}
       >
         <span>{formatTime(value)}</span>
@@ -192,7 +264,7 @@ export function TimePicker({
         createPortal(
           <div
             ref={popupRef}
-            className={`time-popup ${position.above ? "is-above" : ""}`}
+            className={`time-popup ${position.above ? "is-above" : ""} ${closing ? "is-closing" : ""}`}
             role="dialog"
             aria-label={ariaLabel}
             style={
@@ -209,7 +281,19 @@ export function TimePicker({
           >
             <div className="time-column" role="group" aria-label="HH">
               <span className="time-column-label">HH</span>
-              <div className="time-list">
+              <div
+                ref={hourListRef}
+                className="time-list"
+                onScroll={() =>
+                  updateFade(hourListRef.current, setHourFade)
+                }
+                style={
+                  {
+                    "--fade-top": hourFade.top,
+                    "--fade-bottom": hourFade.bottom
+                  } as CSSProperties
+                }
+              >
                 {HOURS.map((item) => (
                   <button
                     key={item}
@@ -228,7 +312,19 @@ export function TimePicker({
             </div>
             <div className="time-column" role="group" aria-label="MM">
               <span className="time-column-label">MM</span>
-              <div className="time-list">
+              <div
+                ref={minuteListRef}
+                className="time-list"
+                onScroll={() =>
+                  updateFade(minuteListRef.current, setMinuteFade)
+                }
+                style={
+                  {
+                    "--fade-top": minuteFade.top,
+                    "--fade-bottom": minuteFade.bottom
+                  } as CSSProperties
+                }
+              >
                 {MINUTES.map((item) => (
                   <button
                     key={item}
