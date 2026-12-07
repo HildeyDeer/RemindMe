@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-  pull_request:
   workflow_dispatch:
     inputs:
       tag:
@@ -14,10 +13,24 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.number) || github.ref_name }}
+      # The repository uses SHA-256 object format, which the hosted runner's
+      # git/actions/checkout cannot fetch yet. Download the source archive
+      # instead of using git.
+      - name: Download source archive
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          if [ -n "$TAG_INPUT" ]; then
+            REF="refs/tags/$TAG_INPUT"
+          elif [ "$IS_TAG" = "true" ]; then
+            REF="refs/tags/$REF_NAME"
+          else
+            REF="refs/heads/$REF_NAME"
+          fi
+          curl -fsSL "https://codeload.github.com/HildeyDeer/RemindMe/tar.gz/$REF" -o source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1 -C "$GITHUB_WORKSPACE"
 
       - name: Install Linux dependencies
         run: |
@@ -68,10 +81,21 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: ${{ inputs.tag || github.ref_name }}
+      - name: Download source archive
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          if [ -n "$TAG_INPUT" ]; then
+            REF="refs/tags/$TAG_INPUT"
+          elif [ "$IS_TAG" = "true" ]; then
+            REF="refs/tags/$REF_NAME"
+          else
+            REF="refs/heads/main"
+          fi
+          curl -fsSL "https://codeload.github.com/HildeyDeer/RemindMe/tar.gz/$REF" -o source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1 -C "$GITHUB_WORKSPACE"
 
       - name: Install Linux dependencies
         run: |
