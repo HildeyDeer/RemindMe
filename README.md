@@ -13,7 +13,7 @@ It lives in the system tray and helps you take short breaks during work:
 - stand up and stretch;
 - rest your eyes.
 
-The current version is **0.3.1**.
+The current version is **0.3.2**.
 Repository: <https://github.com/HildeyDeer/RemindMe>
 
 ### Features
@@ -40,7 +40,8 @@ Repository: <https://github.com/HildeyDeer/RemindMe>
 - Minimized start and close-to-tray behavior.
 - Custom themed dropdowns and time pickers with animated opening and closing.
 - Scroll areas use mask fade without blur.
-- Dark branded Windows installer with a Russian/English language selector.
+- Frameless app window with a custom dark titlebar and window controls.
+- Fully custom Tauri installer with dark UI, RU/EN selector, optional desktop shortcut and built-in uninstaller.
 - Linux build verification in GitHub Actions.
 
 ### How it works
@@ -175,6 +176,12 @@ src-tauri/
   src/external.rs            safe opening of release links
   tauri.conf.json
   capabilities/default.json
+
+installer/
+  src/main.rs                install, update, uninstall and shortcuts
+  ui/                        custom dark installer interface
+  build.ps1                  builds the app and the installer
+  payload/                   generated embedded app executable
 ```
 
 ### Development
@@ -236,13 +243,21 @@ commands and events.
 
 #### Build
 
+macOS/Linux application bundles:
+
 ```bash
 npm run tauri build
 ```
 
+Windows app + custom installer:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
+```
+
 Output:
 
-- Windows: `src-tauri/target/release/bundle/`
+- Windows: `release/RemindMe_<version>_x64-setup.exe`
 - macOS: `.dmg` / `.app`
 - Linux: `.deb` / `.AppImage` / `.rpm`, depending on the target.
 
@@ -251,41 +266,41 @@ Output:
 Windows and Linux builds are published on GitHub Releases. Installers are
 platform-specific:
 
-- Windows: `RemindMe_*_x64-setup.exe` or `RemindMe_*_x64_en-US.msi`;
+- Windows: `RemindMe_*_x64-setup.exe`;
 - Linux x64: `RemindMe_*_amd64.AppImage` or `RemindMe_*_amd64.deb`.
 
-The `.exe` and `.msi` files do not run on Linux. Use the AppImage, the `.deb`
-package, or build from source.
+The Windows `.exe` does not run on Linux. Use the AppImage, the `.deb` package,
+or build from source.
 
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.1_amd64.AppImage
-./RemindMe_0.3.1_amd64.AppImage
+chmod +x RemindMe_0.3.2_amd64.AppImage
+./RemindMe_0.3.2_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.1_amd64.deb
+sudo apt install ./RemindMe_0.3.2_amd64.deb
 ```
 
 #### Windows installer
 
-The NSIS installer uses the RemindMe dark palette, a branded sidebar/header,
-its own icon and a Russian/English language selector. It installs per-user into
-`%LOCALAPPDATA%\RemindMe`; the directory and Start Menu pages are skipped so the
-flow stays consistent with the app style. The native NSIS title bar and button
-strip remain system-styled; the page content and artwork are branded.
+RemindMe uses a fully custom Tauri installer instead of NSIS. It has the same
+dark theme as the app, a custom frameless titlebar, RU/EN language selection,
+an optional desktop shortcut, install/update detection and a built-in
+uninstaller. It installs per-user into `%LOCALAPPDATA%\RemindMe` and creates a
+Start Menu shortcut.
 
-Installer assets live in `src-tauri/installer/` and can be regenerated with:
+Build the app and installer from the repository root:
 
-```bash
-python src-tauri/installer/generate_installer_assets.py
-npx tauri icon src-tauri/installer/icon-source.png
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
-The custom NSIS template is `src-tauri/installer/installer.nsi`.
+The ready installer is written to `release/RemindMe_<version>_x64-setup.exe`.
+The installer UI and Rust installation logic live in `installer/`.
 
 ### Tests and checks
 
@@ -332,7 +347,7 @@ current water plan.
 - по желанию напоминает об отдыхе глаз.
 
 Приложение живёт в системном трее и не зависит от активности окна. Текущая
-версия — **0.3.1**.  
+версия — **0.3.2**.  
 Репозиторий: <https://github.com/HildeyDeer/RemindMe>
 
 ### Возможности
@@ -502,6 +517,12 @@ src-tauri/
   src/external.rs            безопасное открытие ссылок релиза
   tauri.conf.json
   capabilities/default.json
+
+installer/
+  src/main.rs                установка, обновление, удаление и ярлыки
+  ui/                        тёмный интерфейс установщика
+  build.ps1                  сборка приложения и установщика
+  payload/                   встроенный исполняемый файл приложения
 ```
 
 ### Разработка
@@ -564,13 +585,21 @@ npm run tauri dev
 
 #### Сборка
 
+Сборки приложения для macOS/Linux:
+
 ```bash
 npm run tauri build
 ```
 
+Windows-приложение и кастомный установщик:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
+```
+
 Результат:
 
-- Windows: `src-tauri/target/release/bundle/`
+- Windows: `release/RemindMe_<version>_x64-setup.exe`
 - macOS: `.dmg` / `.app`
 - Linux: `.deb` / `.AppImage` / `.rpm` — в зависимости от цели.
 
@@ -579,42 +608,42 @@ npm run tauri build
 Сборки для Windows и Linux публикуются в GitHub Releases. Установщики
 платформозависимые:
 
-- Windows: `RemindMe_*_x64-setup.exe` или `RemindMe_*_x64_en-US.msi`;
+- Windows: `RemindMe_*_x64-setup.exe`;
 - Linux x64: `RemindMe_*_amd64.AppImage` или `RemindMe_*_amd64.deb`.
 
-Файлы `.exe` и `.msi` на Linux не запускаются. Нужен AppImage, `.deb` или
-сборка из исходников.
+Windows-`.exe` на Linux не запускается. Нужен AppImage, `.deb` или сборка из
+исходников.
 
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.1_amd64.AppImage
-./RemindMe_0.3.1_amd64.AppImage
+chmod +x RemindMe_0.3.2_amd64.AppImage
+./RemindMe_0.3.2_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.1_amd64.deb
+sudo apt install ./RemindMe_0.3.2_amd64.deb
 ```
 
 #### Установщик Windows
 
-NSIS-установщик использует тёмную палитру RemindMe, брендированные sidebar и
-header, собственную иконку и выбор языка русский/английский. Установка идёт
-для текущего пользователя в `%LOCALAPPDATA%\RemindMe`; страницы выбора папки и
-меню «Пуск» пропускаются, чтобы сохранить единый стиль. Нативные заголовок окна
-и нижняя полоса кнопок NSIS остаются системными; содержимое страниц и графика
-брендированы.
+RemindMe использует полностью кастомный установщик на Tauri вместо NSIS. У него
+та же тёмная тема, что и у приложения: собственный заголовок без системной
+рамки, выбор языка русский/английский, опциональный ярлык на рабочем столе,
+определение установки/обновления и встроенный деинсталлятор. Установка идёт
+для текущего пользователя в `%LOCALAPPDATA%\RemindMe`, создаётся ярлык в меню
+«Пуск».
 
-Ресурсы установщика лежат в `src-tauri/installer/` и пересоздаются командой:
+Сборка приложения и установщика из корня репозитория:
 
-```bash
-python src-tauri/installer/generate_installer_assets.py
-npx tauri icon src-tauri/installer/icon-source.png
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
-Кастомный NSIS-шаблон: `src-tauri/installer/installer.nsi`.
+Готовый установщик появится в `release/RemindMe_<version>_x64-setup.exe`.
+Интерфейс и логика установки находятся в `installer/`.
 
 ### Тесты и проверки
 

@@ -12,6 +12,10 @@ release/
 # Rust / Tauri build artifacts
 src-tauri/target/
 src-tauri/gen/
+installer/target/
+installer/gen/
+installer/payload/*
+!installer/payload/.gitkeep
 *.tsbuildinfo
 
 # Environment files

@@ -160,26 +160,55 @@ p {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 560px;
+  max-width: none;
   height: 100vh;
   margin: 0 auto;
-  padding: 20px 20px 12px;
+  padding: 0;
   overflow: hidden;
+}
+
+.app-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 10px 20px 12px;
 }
 
 .topbar {
   display: flex;
-  flex: 0 0 auto;
-  gap: 14px;
+  flex: 0 0 48px;
+  gap: 10px;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 12px;
+  margin: 0;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  user-select: none;
+}
+
+.topbar-drag {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 10px;
 }
 
 .brand {
   display: flex;
+  flex: 0 1 auto;
   gap: 10px;
   align-items: center;
+  min-width: 0;
+}
+
+.brand h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .brand-mark {
@@ -205,6 +234,7 @@ p {
 
 .top-actions {
   display: flex;
+  flex: 0 0 auto;
   gap: 8px;
   align-items: center;
 }
@@ -287,6 +317,40 @@ p {
 .language-switch button:disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+.window-separator {
+  width: 1px;
+  height: 18px;
+  margin: 0 1px;
+  background: var(--border);
+}
+
+.window-action {
+  display: grid;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  color: var(--faint);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+.window-action:hover {
+  color: var(--ink);
+  background: var(--surface-press);
+}
+
+.window-action-close:hover {
+  color: #fff;
+  background: #5a2828;
 }
 
 .icon-action {
@@ -2375,9 +2439,41 @@ p {
   }
 }
 
+@media (max-width: 470px) {
+  .pause-label {
+    display: none;
+  }
+
+  .pause-all {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .top-actions {
+    gap: 5px;
+  }
+}
+
 @media (max-width: 440px) {
   .app-shell {
-    padding: 16px 14px 10px;
+    padding: 0;
+  }
+
+  .app-content {
+    padding: 10px 14px 10px;
+  }
+
+  .topbar {
+    padding: 0 14px;
+  }
+
+  .brand h1 {
+    display: none;
+  }
+
+  .top-actions {
+    gap: 5px;
   }
 
   .reminder-row {

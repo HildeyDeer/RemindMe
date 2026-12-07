@@ -8,6 +8,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.2",
+    date: "07.12.2026",
+    changes: {
+      ru: [
+        "Полностью кастомный установщик на Tauri вместо NSIS: тёмный интерфейс, выбор языка, ярлыки и встроенный деинсталлятор.",
+        "Установщик задаёт язык первого запуска приложения.",
+        "Основное окно получило кастомный заголовок без системной рамки с кнопками свернуть и скрыть.",
+        "Заголовок приложения адаптируется к изменению ширины окна."
+      ],
+      en: [
+        "A fully custom Tauri installer replaces NSIS: dark UI, language selection, shortcuts and a built-in uninstaller.",
+        "The installer sets the app language on first launch.",
+        "The main window now has a custom frameless titlebar with minimize and hide controls.",
+        "The app titlebar adapts to window width changes."
+      ]
+    }
+  },
+  {
     version: "0.3.1",
     date: "07.12.2026",
     changes: {
