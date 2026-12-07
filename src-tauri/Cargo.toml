@@ -1,6 +1,6 @@
 [package]
 name = "remindme"
-version = "0.3.3"
+version = "0.3.4"
 description = "RemindMe — desktop health reminders"
 authors = ["RemindMe contributors"]
 edition = "2021"

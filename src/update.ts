@@ -1,7 +1,21 @@
 import { APP_VERSION } from "./version";
 
+const UPDATE_MANIFEST =
+  "https://raw.githubusercontent.com/HildeyDeer/RemindMe/main/update.json";
 const RELEASES_API =
   "https://api.github.com/repos/HildeyDeer/RemindMe/releases/latest";
+const RELEASES_PAGE = "https://github.com/HildeyDeer/RemindMe/releases/latest";
+
+type Platform = "windows" | "macos" | "linux" | "other";
+
+interface UpdateManifest {
+  version?: string;
+  title?: string;
+  notes?: string;
+  releaseUrl?: string;
+  publishedAt?: string;
+  downloads?: Partial<Record<Platform, string>>;
+}
 
 interface GitHubReleaseAsset {
   name: string;
@@ -39,6 +53,60 @@ export interface AvailableUpdate {
 }
 
 export async function checkForUpdate(): Promise<AvailableUpdate | null> {
+  // The raw manifest is hosted on raw.githubusercontent.com: it supports CORS
+  // and is not affected by the GitHub REST API rate limits.
+  const manifest = await checkManifest();
+  if (manifest.ok) {
+    return manifest.update;
+  }
+
+  // Only consult the rate-limited API when the manifest is unreachable.
+  return checkGitHubRelease();
+}
+
+type ManifestResult =
+  | { ok: true; update: AvailableUpdate | null }
+  | { ok: false };
+
+async function checkManifest(): Promise<ManifestResult> {
+  try {
+    const response = await fetch(UPDATE_MANIFEST, { cache: "no-store" });
+    if (!response.ok) {
+      return { ok: false };
+    }
+
+    const manifest = (await response.json()) as UpdateManifest;
+    const latestVersion = normalizeVersion(manifest.version ?? "");
+    if (!latestVersion) {
+      return { ok: false };
+    }
+
+    if (compareVersions(latestVersion, APP_VERSION) <= 0) {
+      return { ok: true, update: null };
+    }
+
+    const releaseUrl = manifest.releaseUrl ?? RELEASES_PAGE;
+    const downloadUrl =
+      manifest.downloads?.[detectPlatform()] || releaseUrl;
+
+    return {
+      ok: true,
+      update: {
+        currentVersion: APP_VERSION,
+        version: latestVersion,
+        title: manifest.title ?? `RemindMe ${latestVersion}`,
+        notes: manifest.notes ?? "",
+        releaseUrl,
+        downloadUrl,
+        publishedAt: manifest.publishedAt ?? ""
+      }
+    };
+  } catch {
+    return { ok: false };
+  }
+}
+
+async function checkGitHubRelease(): Promise<AvailableUpdate | null> {
   const response = await fetch(RELEASES_API, {
     headers: {
       Accept: "application/vnd.github+json"
@@ -74,8 +142,6 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
     publishedAt: release.published_at
   };
 }
-
-type Platform = "windows" | "macos" | "linux" | "other";
 
 function detectPlatform(): Platform {
   const agent = navigator.userAgent.toLowerCase();

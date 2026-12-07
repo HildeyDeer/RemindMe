@@ -13,7 +13,7 @@ It lives in the system tray and helps you take short breaks during work:
 - stand up and stretch;
 - rest your eyes.
 
-The current version is **0.3.3**.
+The current version is **0.3.4**.
 Repository: <https://github.com/HildeyDeer/RemindMe>
 
 ### Features
@@ -32,7 +32,7 @@ Repository: <https://github.com/HildeyDeer/RemindMe>
 - Bottle volume is spread across the remaining workday; refill reminders are shown when a daily limit is set.
 - Russian and English interface with a language switch in the header.
 - Localized notifications, tray menu and window title.
-- Version button with changelog and GitHub release update checks.
+- Version button with changelog and update checks that avoid GitHub API rate limits.
 - Manual update-check results appear in a floating popup instead of shifting the layout.
 - Five-page guide covering reminders, water/workday, statuses, practice and settings.
 - Three dark themes: Graphite, Forest and Plum.
@@ -103,12 +103,13 @@ available everywhere.
 
 #### Updates
 
-The app checks the latest public GitHub release on startup and on demand. The
+The app checks the latest public release on startup and on demand. The
 footer shows the current version; clicking it opens the changelog. A manual check
 shows its result in a small toast. If a newer release exists, an update dialog
 shows the version transition and release notes. “Update” opens the release page
-in the system browser. Update checking uses the public GitHub API and is not a
-signed auto-updater.
+in the system browser. Update checks read the `update.json` manifest on the
+`main` branch first, so they do not depend on the rate-limited GitHub API. The
+public GitHub API is used only as a fallback. This is not a signed auto-updater.
 
 #### Guide
 
@@ -275,14 +276,14 @@ or build from source.
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.3_amd64.AppImage
-./RemindMe_0.3.3_amd64.AppImage
+chmod +x RemindMe_0.3.4_amd64.AppImage
+./RemindMe_0.3.4_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.3_amd64.deb
+sudo apt install ./RemindMe_0.3.4_amd64.deb
 ```
 
 #### Windows installer
@@ -331,7 +332,8 @@ current water plan.
 - Linux tray behavior depends on the desktop environment and AppIndicator.
 - Linux notifications require a notification daemon.
 - Sound falls back to `canberra-gtk-play`, `paplay` or `aplay` on Linux.
-- GitHub API rate limits can temporarily block update checks.
+- GitHub API rate limits no longer block normal update checks; the app reads the
+  raw `update.json` manifest first.
 - The app is not code-signed in this repository; the browser download is opened
   for manual installation.
 
@@ -347,7 +349,7 @@ current water plan.
 - по желанию напоминает об отдыхе глаз.
 
 Приложение живёт в системном трее и не зависит от активности окна. Текущая
-версия — **0.3.3**.  
+версия — **0.3.4**.  
 Репозиторий: <https://github.com/HildeyDeer/RemindMe>
 
 ### Возможности
@@ -370,7 +372,7 @@ current water plan.
   лимите появляются напоминания наполнить бутылку.
 - Русский и английский интерфейс с переключателем языка в шапке.
 - Локализованные уведомления, меню трея и заголовок окна.
-- Кнопка версии с changelog и проверкой обновлений GitHub.
+- Кнопка версии с changelog и проверкой обновлений без лимитов GitHub API.
 - Результат ручной проверки обновлений показывается во всплывающем попапе и не
   ломает вёрстку.
 - Обучение из 5 страниц: напоминания, вода и рабочий день, статусы, практика и
@@ -444,12 +446,14 @@ Snooze переносит только текущий сигнал и не ме�
 
 #### Обновления
 
-Приложение проверяет последний публичный релиз GitHub при запуске и вручную.
-Версия показана в правом нижнем углу; по нажатию открывается changelog.
-Результат ручной проверки появляется в небольшом всплывающем попапе. Если
-доступна новая версия, открывается диалог с переходом версий и release notes.
-Кнопка «Обновить» открывает страницу релиза в системном браузере. Проверка
-использует публичный GitHub API и не является подписанным автообновлением.
+Приложение проверяет последний публичный релиз при запуске и вручную. Версия
+показана в правом нижнем углу; по нажатию открывается changelog. Результат
+ручной проверки появляется в небольшом всплывающем попапе. Если доступна новая
+версия, открывается диалог с переходом версий и release notes. Кнопка
+«Обновить» открывает страницу релиза в системном браузере. Сначала приложение
+читает манифест `update.json` в ветке `main`, поэтому проверка не зависит от
+лимитов GitHub API. Публичный GitHub API используется только как запасной
+источник. Это не подписанное автообновление.
 
 #### Обучение
 
@@ -618,14 +622,14 @@ Windows-`.exe` на Linux не запускается. Нужен AppImage, `.de
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.3_amd64.AppImage
-./RemindMe_0.3.3_amd64.AppImage
+chmod +x RemindMe_0.3.4_amd64.AppImage
+./RemindMe_0.3.4_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.3_amd64.deb
+sudo apt install ./RemindMe_0.3.4_amd64.deb
 ```
 
 #### Установщик Windows
