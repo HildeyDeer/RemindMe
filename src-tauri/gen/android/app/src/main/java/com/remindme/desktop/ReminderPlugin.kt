@@ -1,9 +1,15 @@
 package com.remindme.desktop
 
 import android.app.Activity
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.webkit.WebView
+import androidx.core.app.NotificationManagerCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -87,5 +93,79 @@ class ReminderPlugin(private val hostActivity: Activity) : Plugin(hostActivity) 
       ReminderService.update(hostActivity.applicationContext, raw)
     }
     invoke.resolve()
+  }
+
+  @Command
+  fun openNotificationSettings(invoke: Invoke) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+      .putExtra(Settings.EXTRA_APP_PACKAGE, hostActivity.packageName)
+    startOrDetails(intent)
+    invoke.resolve()
+  }
+
+  @Command
+  fun openBatterySettings(invoke: Invoke) {
+    val request = Intent(
+      Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+      Uri.parse("package:${hostActivity.packageName}")
+    )
+    if (!startSafely(request)) {
+      startSafely(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    }
+    invoke.resolve()
+  }
+
+  @Command
+  fun openExactAlarmSettings(invoke: Invoke) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val request = Intent(
+        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+        Uri.parse("package:${hostActivity.packageName}")
+      )
+      if (!startSafely(request)) {
+        startOrDetails(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
+      }
+    } else {
+      startOrDetails(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
+    }
+    invoke.resolve()
+  }
+
+  @Command
+  fun permissionStatus(invoke: Invoke) {
+    val power = hostActivity.getSystemService(PowerManager::class.java)
+    val ignoring = power?.isIgnoringBatteryOptimizations(hostActivity.packageName) == true
+    val exact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      hostActivity.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+    } else {
+      true
+    }
+    val notifications = NotificationManagerCompat.from(hostActivity).areNotificationsEnabled()
+    val result = JSObject()
+    result.put("notificationsEnabled", notifications)
+    result.put("batteryOptimized", !ignoring)
+    result.put("exactAlarms", exact)
+    invoke.resolve(result)
+  }
+
+  private fun startOrDetails(intent: Intent) {
+    val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+      .setData(Uri.parse("package:${hostActivity.packageName}"))
+    if (!startSafely(intent)) {
+      startSafely(details)
+    }
+  }
+
+  private fun startSafely(intent: Intent): Boolean {
+    return try {
+      if (intent.resolveActivity(hostActivity.packageManager) != null) {
+        hostActivity.startActivity(intent)
+        true
+      } else {
+        false
+      }
+    } catch (_: Exception) {
+      false
+    }
   }
 }

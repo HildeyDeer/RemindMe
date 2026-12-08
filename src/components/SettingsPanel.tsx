@@ -6,7 +6,20 @@ import {
   useI18n,
   type TranslationKey
 } from "../i18n";
-import type { ColorTheme, ReminderKind, Settings } from "../types";
+import {
+  isPermissionGranted,
+  requestPermission
+} from "@tauri-apps/plugin-notification";
+import {
+  getAndroidPermissions,
+  openAndroidSettings
+} from "../api";
+import type {
+  AndroidPermissions,
+  ColorTheme,
+  ReminderKind,
+  Settings
+} from "../types";
 import { REMINDER_KINDS } from "../types";
 import { IS_MOBILE } from "../platform";
 import {
@@ -90,8 +103,39 @@ export function SettingsPanel({
   const [errors, setErrors] = useState<FormErrors>(EMPTY_ERRORS);
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [permissions, setPermissions] = useState<AndroidPermissions | null>(null);
   const closedRef = useRef(false);
   const closeTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!IS_MOBILE) {
+      return;
+    }
+    void refreshPermissions();
+  }, []);
+
+  async function refreshPermissions() {
+    try {
+      setPermissions(await getAndroidPermissions());
+    } catch {
+      setPermissions(null);
+    }
+  }
+
+  async function allowNotifications() {
+    if (permissions?.notificationsEnabled) {
+      void openAndroidSettings("notifications");
+      return;
+    }
+    try {
+      if (!(await isPermissionGranted())) {
+        await requestPermission();
+      }
+      await refreshPermissions();
+    } catch {
+      // The system permission dialog may be unavailable.
+    }
+  }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -470,6 +514,101 @@ export function SettingsPanel({
             ))}
           </section>
 
+          {IS_MOBILE && (
+            <section className="settings-section">
+              <h3>{t("settings.mobilePermissions")}</h3>
+
+              <div className="setting-row permission-row">
+                <span>
+                  <strong>{t("settings.notificationsPermission")}</strong>
+                  <small>
+                    {permissions?.notificationsEnabled
+                      ? t("settings.notificationsAllowed")
+                      : t("settings.notificationsBlocked")}
+                  </small>
+                </span>
+                <div className="permission-status">
+                  <span
+                    className={`permission-pill ${
+                      permissions?.notificationsEnabled ? "is-ok" : "is-warn"
+                    }`}
+                  >
+                    {permissions?.notificationsEnabled
+                      ? t("settings.notificationsAllowed")
+                      : t("settings.notificationsBlocked")}
+                  </span>
+                  <button
+                    type="button"
+                    className="button button-ghost button-small"
+                    onClick={() => void allowNotifications()}
+                  >
+                    {permissions?.notificationsEnabled
+                      ? t("settings.openSettings")
+                      : t("settings.allowNotifications")}
+                  </button>
+                </div>
+              </div>
+
+              <div className="setting-row permission-row">
+                <span>
+                  <strong>{t("settings.batteryPermission")}</strong>
+                  <small>
+                    {permissions?.batteryOptimized
+                      ? t("settings.batteryOptimized")
+                      : t("settings.batteryOk")}
+                  </small>
+                </span>
+                <div className="permission-status">
+                  <span
+                    className={`permission-pill ${
+                      permissions?.batteryOptimized ? "is-warn" : "is-ok"
+                    }`}
+                  >
+                    {permissions?.batteryOptimized
+                      ? t("settings.batteryOptimized")
+                      : t("settings.batteryOk")}
+                  </span>
+                  <button
+                    type="button"
+                    className="button button-ghost button-small"
+                    onClick={() => void openAndroidSettings("battery")}
+                  >
+                    {t("settings.openSettings")}
+                  </button>
+                </div>
+              </div>
+
+              <div className="setting-row permission-row">
+                <span>
+                  <strong>{t("settings.exactAlarms")}</strong>
+                  <small>
+                    {permissions?.exactAlarms
+                      ? t("settings.exactAllowed")
+                      : t("settings.exactBlocked")}
+                  </small>
+                </span>
+                <div className="permission-status">
+                  <span
+                    className={`permission-pill ${
+                      permissions?.exactAlarms ? "is-ok" : "is-warn"
+                    }`}
+                  >
+                    {permissions?.exactAlarms
+                      ? t("settings.exactAllowed")
+                      : t("settings.exactBlocked")}
+                  </span>
+                  <button
+                    type="button"
+                    className="button button-ghost button-small"
+                    onClick={() => void openAndroidSettings("exact-alarms")}
+                  >
+                    {t("settings.openSettings")}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
           <section className="settings-section">
             <h3>{t("settings.behavior")}</h3>
 
@@ -520,29 +659,27 @@ export function SettingsPanel({
               </label>
             )}
 
-            {!IS_MOBILE && (
-              <label className="setting-row">
-                <span>
-                  <strong>
-                    <VolumeIcon size={15} /> {t("settings.sound")}
-                  </strong>
-                  <small>{t("settings.soundHint")}</small>
+            <label className="setting-row">
+              <span>
+                <strong>
+                  <VolumeIcon size={15} /> {t("settings.sound")}
+                </strong>
+                <small>{t("settings.soundHint")}</small>
+              </span>
+              <span className="switch">
+                <input
+                  type="checkbox"
+                  checked={draft.soundEnabled}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    setBoolean("soundEnabled", event.currentTarget.checked)
+                  }
+                />
+                <span className="switch-track" aria-hidden="true">
+                  <span className="switch-thumb" />
                 </span>
-                <span className="switch">
-                  <input
-                    type="checkbox"
-                    checked={draft.soundEnabled}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      setBoolean("soundEnabled", event.currentTarget.checked)
-                    }
-                  />
-                  <span className="switch-track" aria-hidden="true">
-                    <span className="switch-thumb" />
-                  </span>
-                </span>
-              </label>
-            )}
+              </span>
+            </label>
 
             {!IS_MOBILE && (
               <label className="setting-row">

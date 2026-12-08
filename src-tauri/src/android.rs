@@ -27,6 +27,7 @@ struct AndroidTimerPayload {
     primary_label: String,
     snooze_minutes: u32,
     language: &'static str,
+    sound_enabled: bool,
     water_consumed_ml: u32,
     water_target_ml: u32,
 }
@@ -73,6 +74,38 @@ pub fn take_pending_action(app: &AppHandle) -> Option<serde_json::Value> {
     let text = std::fs::read_to_string(&path).ok()?;
     let _ = std::fs::remove_file(&path);
     serde_json::from_str(&text).ok()
+}
+
+pub fn permission_status(
+    app: &AppHandle,
+) -> Result<crate::commands::AndroidPermissionStatus, String> {
+    let bridge = app
+        .try_state::<AndroidBridge>()
+        .ok_or_else(|| "Android bridge is unavailable".to_string())?;
+    bridge
+        .0
+        .run_mobile_plugin::<crate::commands::AndroidPermissionStatus>(
+            "permissionStatus",
+            serde_json::json!({}),
+        )
+        .map_err(|error| error.to_string())
+}
+
+pub fn open_settings(app: &AppHandle, target: &str) -> Result<(), String> {
+    let command = match target {
+        "notifications" => "openNotificationSettings",
+        "battery" => "openBatterySettings",
+        "exact-alarms" => "openExactAlarmSettings",
+        _ => return Err("Unknown Android settings target".to_string()),
+    };
+    let bridge = app
+        .try_state::<AndroidBridge>()
+        .ok_or_else(|| "Android bridge is unavailable".to_string())?;
+    bridge
+        .0
+        .run_mobile_plugin::<serde_json::Value>(command, serde_json::json!({}))
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 fn build_payload(state: &AppStateDto, alert: bool) -> AndroidTimerPayload {
@@ -143,6 +176,7 @@ fn build_payload(state: &AppStateDto, alert: bool) -> AndroidTimerPayload {
             primary_label: if en { "Resume" } else { "Продолжить" }.to_string(),
             snooze_minutes: state.settings.snooze_minutes,
             language: language_key(state),
+            sound_enabled: state.settings.sound_enabled,
             water_consumed_ml,
             water_target_ml,
         };
@@ -188,6 +222,7 @@ fn build_payload(state: &AppStateDto, alert: bool) -> AndroidTimerPayload {
             primary_label: primary_label.to_string(),
             snooze_minutes: state.settings.snooze_minutes,
             language: language_key(state),
+            sound_enabled: state.settings.sound_enabled,
             water_consumed_ml,
             water_target_ml,
         };
@@ -212,6 +247,7 @@ fn build_payload(state: &AppStateDto, alert: bool) -> AndroidTimerPayload {
         primary_label: if en { "Open" } else { "Открыть" }.to_string(),
         snooze_minutes: state.settings.snooze_minutes,
         language: language_key(state),
+        sound_enabled: state.settings.sound_enabled,
         water_consumed_ml,
         water_target_ml,
     }
@@ -241,6 +277,7 @@ fn payload_for(
         primary_label: if en { "Done" } else { "Готово" }.to_string(),
         snooze_minutes: state.settings.snooze_minutes,
         language: language_key(state),
+        sound_enabled: state.settings.sound_enabled,
         water_consumed_ml,
         water_target_ml,
     }

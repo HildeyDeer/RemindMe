@@ -103,3 +103,45 @@ export interface TimerTick {
   remainingSeconds: RemainingSeconds;
   activityRemainingSeconds: RemainingSeconds;
 }
+
+export interface LicenseStatus {
+  active: boolean;
+  plan: string | null;
+  id: string | null;
+  issued: string | null;
+  expires: number | null;
+  message: string | null;
+}
+
+export interface StatsDay {
+  date: string;
+  waterMl: number;
+  goalMl: number;
+  portions: number;
+  stretch: number;
+  eyes: number;
+  fired: number;
+}
+
+export interface Stats {
+  pro: boolean;
+  days: number;
+  entries: StatsDay[];
+  totalWaterMl: number;
+  averageWaterMl: number;
+  goalDays: number;
+  streak: number;
+  totalStretch: number;
+  totalEyes: number;
+  totalFired: number;
+  todayWaterMl: number;
+  todayGoalMl: number;
+  todayPortions: number;
+  hourly: number[];
+}
+
+export interface AndroidPermissions {
+  notificationsEnabled: boolean;
+  batteryOptimized: boolean;
+  exactAlarms: boolean;
+}

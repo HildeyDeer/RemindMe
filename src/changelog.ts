@@ -8,6 +8,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.7",
+    date: "08.12.2026",
+    changes: {
+      ru: [
+        "Добавлена Pro-статистика с графиками воды, серией дней, активностью и распределением по часам.",
+        "Добавлена система офлайн-ключей: ключ подписан Ed25519, проверяется на устройстве и открывает статистику.",
+        "На мобильных вернулись настройки уведомлений и разрешений: статус уведомлений, батарея и точные будильники.",
+        "В свёрнутом уведомлении теперь виден таймер, а развёрнутая карточка получила стабильную вёрстку кнопок."
+      ],
+      en: [
+        "Added Pro statistics with water charts, streaks, activity insights and hourly distribution.",
+        "Added an offline key system: Ed25519-signed keys are verified on the device and unlock statistics.",
+        "Mobile notification and permission settings are back: notification status, battery and exact alarms.",
+        "The collapsed notification now shows the timer, and the expanded card has stable button layout."
+      ]
+    }
+  },
+  {
     version: "0.3.6",
     date: "08.12.2026",
     changes: {

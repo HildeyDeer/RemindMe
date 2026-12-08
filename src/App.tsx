@@ -9,6 +9,7 @@ import { ChangelogDialog } from "./components/ChangelogDialog";
 import { ReminderCard } from "./components/ReminderCard";
 import { ScrollRegion } from "./components/ScrollRegion";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { StatsDialog } from "./components/StatsDialog";
 import { Toast } from "./components/Toast";
 import { Tutorial } from "./components/Tutorial";
 import { UpdateDialog } from "./components/UpdateDialog";
@@ -20,6 +21,7 @@ import {
   PauseIcon,
   PlayIcon,
   SettingsIcon,
+  StatsIcon,
 } from "./components/Icons";
 import { useAppState } from "./hooks/useAppState";
 import { useUpdateChecker } from "./hooks/useUpdateChecker";
@@ -48,6 +50,7 @@ function AppView({ app }: { app: AppModel }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const tutorialInitialized = useRef(false);
   const appRef = useRef(app);
   const updater = useUpdateChecker(Boolean(app.state), language);
@@ -352,6 +355,13 @@ function AppView({ app }: { app: AppModel }) {
               <button
                 type="button"
                 className="footer-link"
+                onClick={() => setStatsOpen(true)}
+              >
+                <StatsIcon size={13} /> {t("app.stats")}
+              </button>
+              <button
+                type="button"
+                className="footer-link"
                 disabled={updater.checking}
                 onClick={updater.check}
               >
@@ -407,7 +417,13 @@ function AppView({ app }: { app: AppModel }) {
         />
       )}
 
-      {updater.update && !tutorialOpen && !changelogOpen && !settingsOpen && (
+      {statsOpen && <StatsDialog onClose={() => setStatsOpen(false)} />}
+
+      {updater.update &&
+        !tutorialOpen &&
+        !changelogOpen &&
+        !settingsOpen &&
+        !statsOpen && (
         <UpdateDialog
           update={updater.update}
           onClose={updater.dismissUpdate}

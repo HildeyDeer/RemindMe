@@ -3,6 +3,8 @@ mod android;
 mod commands;
 mod core;
 mod external;
+mod history;
+mod license;
 mod notifications;
 mod settings;
 mod sound;
@@ -98,6 +100,12 @@ pub fn run() {
             commands::hide_main_window,
             commands::open_external_url,
             commands::take_android_action,
+            commands::get_license_status,
+            commands::activate_license,
+            commands::deactivate_license,
+            commands::get_stats,
+            commands::get_android_permissions,
+            commands::open_android_settings,
             commands::update_settings,
             commands::pause_all,
             commands::resume_all,

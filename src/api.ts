@@ -2,8 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 
 import type {
   AppState,
+  LicenseStatus,
   ReminderKind,
-  Settings
+  Settings,
+  Stats
 } from "./types";
 
 export function getState(): Promise<AppState> {
@@ -98,4 +100,30 @@ export function toErrorMessage(error: unknown): string {
     }
   }
   return "Не удалось выполнить действие";
+}
+
+export function getLicenseStatus(): Promise<LicenseStatus> {
+  return invoke<LicenseStatus>("get_license_status");
+}
+
+export function activateLicense(key: string): Promise<LicenseStatus> {
+  return invoke<LicenseStatus>("activate_license", { key });
+}
+
+export function deactivateLicense(): Promise<LicenseStatus> {
+  return invoke<LicenseStatus>("deactivate_license");
+}
+
+export function getStats(days = 7): Promise<Stats> {
+  return invoke<Stats>("get_stats", { days });
+}
+
+export function getAndroidPermissions(): Promise<import("./types").AndroidPermissions> {
+  return invoke("get_android_permissions");
+}
+
+export function openAndroidSettings(
+  target: "notifications" | "battery" | "exact-alarms"
+): Promise<void> {
+  return invoke("open_android_settings", { target });
 }

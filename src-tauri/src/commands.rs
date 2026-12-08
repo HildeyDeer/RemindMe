@@ -56,6 +56,77 @@ pub fn take_android_action(app: tauri::AppHandle) -> Option<serde_json::Value> {
 }
 
 #[tauri::command]
+pub fn get_license_status(app: tauri::AppHandle) -> crate::license::LicenseStatusDto {
+    crate::license::status(&app)
+}
+
+#[tauri::command]
+pub fn activate_license(
+    app: tauri::AppHandle,
+    key: String,
+) -> Result<crate::license::LicenseStatusDto, String> {
+    crate::license::activate(&app, &key)
+}
+
+#[tauri::command]
+pub fn deactivate_license(
+    app: tauri::AppHandle,
+) -> Result<crate::license::LicenseStatusDto, String> {
+    crate::license::deactivate(&app)
+}
+
+#[tauri::command]
+pub fn get_stats(
+    app: tauri::AppHandle,
+    days: Option<u32>,
+    core: State<'_, Arc<AppCore>>,
+) -> crate::history::StatsDto {
+    let days = days.unwrap_or(7).clamp(1, 90);
+    if !crate::license::status(&app).active {
+        return crate::history::StatsDto::locked(days);
+    }
+    core.stats(days)
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AndroidPermissionStatus {
+    pub notifications_enabled: bool,
+    pub battery_optimized: bool,
+    pub exact_alarms: bool,
+}
+
+#[tauri::command]
+pub fn get_android_permissions(app: tauri::AppHandle) -> Result<AndroidPermissionStatus, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::permission_status(&app)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(AndroidPermissionStatus {
+            notifications_enabled: true,
+            battery_optimized: false,
+            exact_alarms: true,
+        })
+    }
+}
+
+#[tauri::command]
+pub fn open_android_settings(app: tauri::AppHandle, target: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::open_settings(&app, &target)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, target);
+        Ok(())
+    }
+}
+
+#[tauri::command]
 pub fn update_settings(
     settings: SettingsDto,
     core: State<'_, Arc<AppCore>>,

@@ -11,7 +11,7 @@ use crate::settings::{self, SettingsDto};
 use crate::state::{now_ms, AppStateDto, ReminderFiredDto, ReminderKind, RuntimeState, WaterPlan};
 #[cfg(desktop)]
 use crate::tray;
-use crate::{notifications, sound, timer};
+use crate::{history::HistoryStore, notifications, sound, timer};
 
 pub struct AppCore {
     app: AppHandle,
@@ -22,11 +22,14 @@ pub struct AppCore {
     tasks: Mutex<HashMap<ReminderKind, CancellationToken>>,
     ticker: Mutex<Option<CancellationToken>>,
     shutdown: CancellationToken,
+    history: Mutex<HistoryStore>,
+    last_history_snapshot: Mutex<Option<AppStateDto>>,
 }
 
 impl AppCore {
     pub fn new(app: AppHandle, settings: SettingsDto, water_plan: Option<WaterPlan>) -> Self {
         let state = RuntimeState::with_water_plan(settings, water_plan, now_ms());
+        let history = HistoryStore::load(&app);
 
         Self {
             app,
@@ -35,6 +38,8 @@ impl AppCore {
             tasks: Mutex::new(HashMap::with_capacity(ReminderKind::ALL.len())),
             ticker: Mutex::new(None),
             shutdown: CancellationToken::new(),
+            history: Mutex::new(history),
+            last_history_snapshot: Mutex::new(None),
         }
     }
 
@@ -71,6 +76,26 @@ impl AppCore {
         self.inner.lock().snapshot(now_ms())
     }
 
+    fn track_history(&self, snapshot: &AppStateDto) {
+        let mut last = self.last_history_snapshot.lock();
+        if let Some(previous) = last.as_ref() {
+            let mut history = self.history.lock();
+            if history.track(previous, snapshot) {
+                if let Err(error) = history.save(&self.app) {
+                    eprintln!("Не удалось сохранить историю: {error}");
+                }
+            }
+        }
+        *last = Some(snapshot.clone());
+    }
+
+    pub fn stats(&self, days: u32) -> crate::history::StatsDto {
+        let snapshot = self.snapshot();
+        self.history
+            .lock()
+            .stats(days, snapshot.water_plan.target_ml)
+    }
+
     pub fn settings(&self) -> SettingsDto {
         self.inner.lock().settings().clone()
     }
@@ -85,6 +110,8 @@ impl AppCore {
             let water_plan = changed.then(|| state.water_plan().clone());
             (payload, snapshot, water_plan)
         };
+
+        self.track_history(&self.snapshot());
 
         if let (Some(snapshot), Some(water_plan)) = (snapshot, water_plan) {
             if let Err(error) = settings::save_water_plan(&self.app, &water_plan) {
@@ -202,6 +229,8 @@ impl AppCore {
             (snapshot, outcome, settings, message)
         };
 
+        self.track_history(&snapshot);
+
         if let Err(error) = self.app.emit("state-updated", &snapshot) {
             eprintln!("Не удалось отправить state-updated: {error}");
         }
@@ -254,6 +283,8 @@ impl AppCore {
             mutate(&mut state, now)?;
             (state.snapshot(now), state.water_plan().clone())
         };
+
+        self.track_history(&snapshot);
 
         let save_result = settings::save(&self.app, &snapshot.settings);
         let water_save_result = settings::save_water_plan(&self.app, &water_plan);

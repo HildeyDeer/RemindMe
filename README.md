@@ -13,7 +13,7 @@ It lives in the system tray and helps you take short breaks during work:
 - stand up and stretch;
 - rest your eyes.
 
-The current version is **0.3.6**.
+The current version is **0.3.7**.
 Repository: <https://github.com/HildeyDeer/RemindMe>
 
 ### Features
@@ -111,6 +111,22 @@ shows the version transition and release notes. “Update” opens the release p
 in the system browser. Update checks read the `update.json` manifest on the
 `main` branch first, so they do not depend on the rate-limited GitHub API. The
 public GitHub API is used only as a fallback. This is not a signed auto-updater.
+
+#### Pro statistics and keys
+
+The **Statistics** button opens water, streak and activity charts. Detailed
+statistics are unlocked by an offline Pro key. Keys are signed with Ed25519 and
+verified locally; only the public key is embedded in the app.
+
+To issue keys, keep the private key outside the repository (for example
+`%USERPROFILE%\.remindme\license-private.pem`) and run:
+
+```bash
+node scripts/license-keygen.mjs <license-id>
+```
+
+The command prints a key that can be pasted into the Statistics dialog. Never
+commit the private key.
 
 #### Guide
 
@@ -293,14 +309,14 @@ or build from source.
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.6_amd64.AppImage
-./RemindMe_0.3.6_amd64.AppImage
+chmod +x RemindMe_0.3.7_amd64.AppImage
+./RemindMe_0.3.7_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.6_amd64.deb
+sudo apt install ./RemindMe_0.3.7_amd64.deb
 ```
 
 Android: copy the APK to the device, allow installation from unknown sources
@@ -381,7 +397,7 @@ current water plan.
 - по желанию напоминает об отдыхе глаз.
 
 Приложение живёт в системном трее и не зависит от активности окна. Текущая
-версия — **0.3.6**.  
+версия — **0.3.7**.  
 Репозиторий: <https://github.com/HildeyDeer/RemindMe>
 
 ### Возможности
@@ -487,6 +503,22 @@ Snooze переносит только текущий сигнал и не ме�
 читает манифест `update.json` в ветке `main`, поэтому проверка не зависит от
 лимитов GitHub API. Публичный GitHub API используется только как запасной
 источник. Это не подписанное автообновление.
+
+#### Pro-статистика и ключи
+
+Кнопка **«Статистика»** открывает графики воды, серии дней и активности.
+Подробная статистика открывается офлайн-ключом Pro. Ключи подписаны Ed25519 и
+проверяются на устройстве; в приложение встроен только публичный ключ.
+
+Для выпуска ключей храните приватный ключ вне репозитория (например,
+`%USERPROFILE%\.remindme\license-private.pem`) и запускайте:
+
+```bash
+node scripts/license-keygen.mjs <id-лицензии>
+```
+
+Команда выводит ключ, который можно вставить в диалоге статистики. Никогда не
+коммитьте приватный ключ.
 
 #### Обучение
 
@@ -671,14 +703,14 @@ Windows-`.exe` на Linux не запускается. Нужен AppImage, `.de
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.6_amd64.AppImage
-./RemindMe_0.3.6_amd64.AppImage
+chmod +x RemindMe_0.3.7_amd64.AppImage
+./RemindMe_0.3.7_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.6_amd64.deb
+sudo apt install ./RemindMe_0.3.7_amd64.deb
 ```
 
 Android: скопируйте APK на устройство, разрешите установку из неизвестных

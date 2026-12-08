@@ -270,15 +270,58 @@ class ReminderService : Service() {
       .setAutoCancel(alert)
       .setOnlyAlertOnce(!alert)
       .setShowWhen(false)
+      .setCustomContentView(
+        buildCompactView(data, title, body, remaining, paused, active, phase)
+      )
       .setCustomBigContentView(buildBigView(data, title, body, remaining, paused, active, phase, en))
 
     if (!alert) {
       builder
         .setSilent(true)
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+    } else if (!data.optBoolean("soundEnabled", true)) {
+      builder.setSilent(true)
     }
 
     return builder.build()
+  }
+
+  private fun buildCompactView(
+    data: JSONObject,
+    title: String,
+    body: String,
+    remaining: Long,
+    paused: Boolean,
+    active: Boolean,
+    phase: String
+  ): android.widget.RemoteViews {
+    val views = android.widget.RemoteViews(packageName, R.layout.notification_reminder_compact)
+    views.setTextViewText(R.id.notification_compact_title, "RemindMe · $title")
+    views.setTextViewText(R.id.notification_compact_body, body)
+
+    val showTimer = active && !paused && remaining > 0 && phase != "done"
+    if (showTimer) {
+      views.setViewVisibility(R.id.notification_compact_chronometer, android.view.View.VISIBLE)
+      views.setViewVisibility(R.id.notification_compact_time, android.view.View.GONE)
+      views.setChronometer(
+        R.id.notification_compact_chronometer,
+        SystemClock.elapsedRealtime() + remaining * 1000,
+        null,
+        true
+      )
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        views.setChronometerCountDown(R.id.notification_compact_chronometer, true)
+      }
+    } else {
+      views.setViewVisibility(R.id.notification_compact_chronometer, android.view.View.GONE)
+      views.setViewVisibility(R.id.notification_compact_time, android.view.View.VISIBLE)
+      views.setTextViewText(
+        R.id.notification_compact_time,
+        if (paused) (if (data.optString("language", "ru") == "en") "Pause" else "Пауза")
+        else formatTime(remaining)
+      )
+    }
+    return views
   }
 
   private fun buildBigView(
