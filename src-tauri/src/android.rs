@@ -42,6 +42,14 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 }
 
 pub fn sync(app: &AppHandle, state: &AppStateDto, alert: bool, force: bool) {
+    // A notification action is waiting for the webview to consume it. Do not
+    // overwrite the optimistic state that the service already shows in the shade.
+    if let Ok(dir) = app.path().app_data_dir() {
+        if dir.join("pending-action.json").exists() {
+            return;
+        }
+    }
+
     let now = state.server_time;
     if !force && now.saturating_sub(LAST_SYNC_MS.load(Ordering::Relaxed)) < 5_000 {
         return;
