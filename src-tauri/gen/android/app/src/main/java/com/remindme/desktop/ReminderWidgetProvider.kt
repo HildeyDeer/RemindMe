@@ -87,7 +87,11 @@ class ReminderWidgetProvider : AppWidgetProvider() {
         val kind = data.optString("kind", "water")
         views.setOnClickPendingIntent(
           R.id.widget_primary,
-          actionIntent(context, data.optString("primaryAction", "complete"), kind, null)
+          if (data.optString("primaryAction", "complete") == "open") {
+            openIntent(context)
+          } else {
+            actionIntent(context, data.optString("primaryAction", "complete"), kind, null)
+          }
         )
         views.setViewVisibility(R.id.widget_pause, View.VISIBLE)
         views.setTextViewText(

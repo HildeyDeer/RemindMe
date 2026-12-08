@@ -336,7 +336,7 @@ class ReminderService : Service() {
     views.setTextViewText(R.id.notification_primary, primaryLabel)
     views.setOnClickPendingIntent(
       R.id.notification_primary,
-      actionIntent(primaryAction, kind, null)
+      if (primaryAction == "open") openIntent() else actionIntent(primaryAction, kind, null)
     )
 
     val snooze = data.optInt("snoozeMinutes", 5)
