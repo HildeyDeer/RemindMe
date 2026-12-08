@@ -1,6 +1,12 @@
 package com.remindme.desktop
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +17,38 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    ReminderPlugin.handleIntent(applicationContext, intent)
+    maybeRequestBatteryOptimization()
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    ReminderPlugin.handleIntent(applicationContext, intent)
+  }
+
+  private fun maybeRequestBatteryOptimization() {
+    val prefs = getSharedPreferences("remindme_native", MODE_PRIVATE)
+    if (prefs.getBoolean("battery_prompted", false)) {
+      return
+    }
+    val power = getSystemService(PowerManager::class.java)
+    if (power?.isIgnoringBatteryOptimizations(packageName) == true) {
+      return
+    }
+    prefs.edit().putBoolean("battery_prompted", true).apply()
+    Handler(Looper.getMainLooper()).postDelayed({
+      try {
+        startActivity(
+          Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:$packageName")
+          )
+        )
+      } catch (_: Exception) {
+        // Some OEMs do not expose this settings screen.
+      }
+    }, 1_800)
   }
 
   override fun onWebViewCreate(webView: WebView) {

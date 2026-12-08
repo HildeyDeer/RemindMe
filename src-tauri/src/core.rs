@@ -107,6 +107,8 @@ impl AppCore {
         if let Err(error) = self.app.emit("timer-tick", &payload) {
             eprintln!("Не удалось отправить timer-tick: {error}");
         }
+        #[cfg(target_os = "android")]
+        crate::android::sync(&self.app, &self.snapshot(), false, false);
     }
 
     #[cfg(desktop)]
@@ -203,6 +205,8 @@ impl AppCore {
         if let Err(error) = self.app.emit("state-updated", &snapshot) {
             eprintln!("Не удалось отправить state-updated: {error}");
         }
+        #[cfg(target_os = "android")]
+        crate::android::sync(&self.app, &snapshot, true, true);
 
         let payload = ReminderFiredDto {
             kind,
@@ -262,6 +266,8 @@ impl AppCore {
         if let Err(error) = self.app.emit("state-updated", &snapshot) {
             eprintln!("Не удалось отправить state-updated: {error}");
         }
+        #[cfg(target_os = "android")]
+        crate::android::sync(&self.app, &snapshot, false, true);
 
         if let Err(error) = save_result {
             // Состояние уже применено в памяти, но пользователь должен знать,

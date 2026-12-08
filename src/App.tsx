@@ -3,6 +3,7 @@ import {
   isPermissionGranted,
   requestPermission,
 } from "@tauri-apps/plugin-notification";
+import { listen } from "@tauri-apps/api/event";
 
 import { ChangelogDialog } from "./components/ChangelogDialog";
 import { ReminderCard } from "./components/ReminderCard";
@@ -24,6 +25,7 @@ import { useAppState } from "./hooks/useAppState";
 import { useUpdateChecker } from "./hooks/useUpdateChecker";
 import { I18nProvider, useI18n } from "./i18n";
 import { hideMainWindow, minimizeMainWindow, openExternalUrl } from "./api";
+import { takeAndroidAction, type AndroidAction } from "./api";
 import { IS_MOBILE } from "./platform";
 import { APP_VERSION } from "./version";
 import type { Language } from "./types";
@@ -47,8 +49,27 @@ function AppView({ app }: { app: AppModel }) {
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const tutorialInitialized = useRef(false);
+  const androidPendingChecked = useRef(false);
+  const appRef = useRef(app);
   const updater = useUpdateChecker(Boolean(app.state), language);
   const colorTheme = app.state?.settings.colorTheme ?? "graphite";
+  appRef.current = app;
+
+  function applyAndroidAction(action: AndroidAction) {
+    const current = appRef.current;
+    if (!current.state) {
+      return;
+    }
+    if (action.action === "complete" && action.kind) {
+      void current.completeActivity(action.kind);
+    } else if (action.action === "snooze" && action.kind) {
+      void current.snooze(action.kind, action.minutes);
+    } else if (action.action === "toggle-pause") {
+      void (current.state.settings.pausedAll
+        ? current.resumeAll()
+        : current.pauseAll());
+    }
+  }
 
   useEffect(() => {
     document.documentElement.dataset.theme = colorTheme;
@@ -75,6 +96,38 @@ function AppView({ app }: { app: AppModel }) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!IS_MOBILE) {
+      return;
+    }
+
+    const listener = listen<AndroidAction>("reminder-action", (event) => {
+      applyAndroidAction(event.payload);
+    });
+
+    return () => {
+      void listener.then((unlisten) => unlisten());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!IS_MOBILE || !app.state || androidPendingChecked.current) {
+      return;
+    }
+
+    androidPendingChecked.current = true;
+    void (async () => {
+      try {
+        const pending = await takeAndroidAction();
+        if (pending) {
+          applyAndroidAction(pending);
+        }
+      } catch {
+        // The pending action file is optional.
+      }
+    })();
+  }, [app.state]);
 
   useEffect(() => {
     if (!app.state || tutorialInitialized.current) {

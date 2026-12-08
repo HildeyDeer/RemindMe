@@ -14,6 +14,16 @@ export function getSettings(): Promise<Settings> {
   return invoke<Settings>("get_settings");
 }
 
+export interface AndroidAction {
+  action: "complete" | "snooze" | "toggle-pause" | "open" | string;
+  kind?: ReminderKind;
+  minutes?: number;
+}
+
+export function takeAndroidAction(): Promise<AndroidAction | null> {
+  return invoke<AndroidAction | null>("take_android_action");
+}
+
 export function minimizeMainWindow(): Promise<void> {
   return invoke<void>("minimize_main_window");
 }

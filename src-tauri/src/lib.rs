@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+mod android;
 mod commands;
 mod core;
 mod external;
@@ -20,10 +22,13 @@ use crate::settings::SettingsDto;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(tauri_plugin_store::Builder::default().build());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android::plugin());
+    builder
         .setup(|app| {
             let handle = app.handle().clone();
 
@@ -63,6 +68,8 @@ pub fn run() {
             }
 
             core.start();
+            #[cfg(target_os = "android")]
+            android::sync(&handle, &core.snapshot(), false, true);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -90,6 +97,7 @@ pub fn run() {
             commands::minimize_main_window,
             commands::hide_main_window,
             commands::open_external_url,
+            commands::take_android_action,
             commands::update_settings,
             commands::pause_all,
             commands::resume_all,

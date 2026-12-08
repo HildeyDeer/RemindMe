@@ -1,4 +1,9 @@
 <resources>
     <string name="app_name">"RemindMe"</string>
     <string name="main_activity_title">"RemindMe"</string>
+    <string name="channel_active">RemindMe timer</string>
+    <string name="channel_active_description">Live timer and quick actions</string>
+    <string name="channel_alerts">RemindMe reminders</string>
+    <string name="channel_alerts_description">Water, stretch and eye reminders</string>
+    <string name="widget_open_app">Open the app to start timers</string>
 </resources>

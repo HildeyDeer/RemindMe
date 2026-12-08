@@ -1,6 +1,9 @@
+#[cfg(not(target_os = "android"))]
 use std::path::PathBuf;
-
-use tauri::{path::BaseDirectory, AppHandle, Manager};
+#[cfg(not(target_os = "android"))]
+use tauri::path::BaseDirectory;
+use tauri::{AppHandle, Manager};
+#[cfg(not(target_os = "android"))]
 use tauri_plugin_notification::NotificationExt;
 
 use crate::settings::Language;
@@ -14,28 +17,40 @@ pub fn send_native(
     sound_enabled: bool,
     language: Language,
 ) -> bool {
-    let mut builder = app
-        .notification()
-        .builder()
-        .title(format!("RemindMe · {}", kind.title(language)))
-        .body(message);
-
-    if let Some(icon) = notification_icon(app) {
-        builder = builder.icon(icon.to_string_lossy().to_string());
-    }
-    if sound_enabled && !cfg!(target_os = "android") {
-        builder = builder.sound(notification_sound_name());
+    // On Android the foreground notification service owns the reminder
+    // notification so it can show the live timer and action buttons.
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, kind, message, sound_enabled, language);
+        return true;
     }
 
-    match builder.show() {
-        Ok(()) => true,
-        Err(error) => {
-            eprintln!("Не удалось показать системное уведомление: {error}");
-            false
+    #[cfg(not(target_os = "android"))]
+    {
+        let mut builder = app
+            .notification()
+            .builder()
+            .title(format!("RemindMe · {}", kind.title(language)))
+            .body(message);
+
+        if let Some(icon) = notification_icon(app) {
+            builder = builder.icon(icon.to_string_lossy().to_string());
+        }
+        if sound_enabled && !cfg!(target_os = "android") {
+            builder = builder.sound(notification_sound_name());
+        }
+
+        match builder.show() {
+            Ok(()) => true,
+            Err(error) => {
+                eprintln!("Не удалось показать системное уведомление: {error}");
+                false
+            }
         }
     }
 }
 
+#[cfg(not(target_os = "android"))]
 fn notification_icon(app: &AppHandle) -> Option<PathBuf> {
     let packaged = app
         .path()
@@ -51,6 +66,7 @@ fn notification_icon(app: &AppHandle) -> Option<PathBuf> {
     dev_path.exists().then_some(dev_path)
 }
 
+#[cfg(not(target_os = "android"))]
 fn notification_sound_name() -> &'static str {
     if cfg!(target_os = "windows") {
         "Default"

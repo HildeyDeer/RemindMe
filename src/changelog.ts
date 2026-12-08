@@ -8,6 +8,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.6",
+    date: "08.12.2026",
+    changes: {
+      ru: [
+        "На Android появился foreground service: таймеры продолжают идти в фоне, а в шторке показывается живой отсчёт, прогресс воды и кнопки «Выпил», «Отложить» и «Пауза».",
+        "Добавлены точные будильники AlarmManager, восстановление сервиса после перезагрузки и однократный запрос отключения оптимизации батареи.",
+        "Добавлены виджет на главный экран и плитка в быстрых настройках с управлением таймерами.",
+        "Кнопки в шторке и виджете применяют действие к приложению, даже если оно свёрнуто."
+      ],
+      en: [
+        "Android now has a foreground service: timers keep running in the background, while the shade shows a live countdown, water progress and Drink, Snooze and Pause buttons.",
+        "Added AlarmManager exact alarms, service restoration after reboot and a one-time battery optimization prompt.",
+        "Added a home-screen widget and a Quick Settings tile for controlling timers.",
+        "Shade and widget buttons apply the action to the app even when it is in the background."
+      ]
+    }
+  },
+  {
     version: "0.3.5",
     date: "08.12.2026",
     changes: {

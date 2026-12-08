@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">"RemindMe"</string>
+    <string name="main_activity_title">"RemindMe"</string>
+    <string name="channel_active">Таймер RemindMe</string>
+    <string name="channel_active_description">Текущий таймер и быстрые действия</string>
+    <string name="channel_alerts">Напоминания RemindMe</string>
+    <string name="channel_alerts_description">Напоминания о воде, разминке и глазах</string>
+    <string name="widget_open_app">Откройте приложение, чтобы запустить таймеры</string>
+</resources>

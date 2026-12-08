@@ -43,6 +43,19 @@ pub fn open_external_url(
 }
 
 #[tauri::command]
+pub fn take_android_action(app: tauri::AppHandle) -> Option<serde_json::Value> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::take_pending_action(&app)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        None
+    }
+}
+
+#[tauri::command]
 pub fn update_settings(
     settings: SettingsDto,
     core: State<'_, Arc<AppCore>>,

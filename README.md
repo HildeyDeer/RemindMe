@@ -13,7 +13,7 @@ It lives in the system tray and helps you take short breaks during work:
 - stand up and stretch;
 - rest your eyes.
 
-The current version is **0.3.5**.
+The current version is **0.3.6**.
 Repository: <https://github.com/HildeyDeer/RemindMe>
 
 ### Features
@@ -293,21 +293,23 @@ or build from source.
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.5_amd64.AppImage
-./RemindMe_0.3.5_amd64.AppImage
+chmod +x RemindMe_0.3.6_amd64.AppImage
+./RemindMe_0.3.6_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.5_amd64.deb
+sudo apt install ./RemindMe_0.3.6_amd64.deb
 ```
 
 Android: copy the APK to the device, allow installation from unknown sources
 and open it. The APK is signed with a self-signed release key, so future
 versions must be signed with the same key to install over it. Android support
-is a beta: reminders work while the app is running, but Android may pause
-background timers, so keep the app open for critical reminders.
+is a beta: a foreground service keeps timers running and shows a live
+notification with Drink/Snooze/Pause actions. The build also includes a home
+screen widget, a Quick Settings tile, reboot restoration and a one-time battery
+optimization prompt.
 
 #### Windows installer
 
@@ -359,8 +361,9 @@ current water plan.
   raw `update.json` manifest first.
 - Android notifications need the `POST_NOTIFICATIONS` permission granted on
   first launch.
-- Android may pause the app process in the background; reminders are best-effort
-  when the app is not open.
+- A foreground service keeps the Android timer alive and shows the interactive
+  notification; Android may still kill the process in extreme battery modes, but
+  the next alarm and reboot receiver restore it.
 - The Android APK is arm64-only and signed with a self-signed key; it is not
   distributed through Google Play.
 - The Windows installer is not code-signed in this repository; the browser
@@ -378,7 +381,7 @@ current water plan.
 - по желанию напоминает об отдыхе глаз.
 
 Приложение живёт в системном трее и не зависит от активности окна. Текущая
-версия — **0.3.5**.  
+версия — **0.3.6**.  
 Репозиторий: <https://github.com/HildeyDeer/RemindMe>
 
 ### Возможности
@@ -668,22 +671,23 @@ Windows-`.exe` на Linux не запускается. Нужен AppImage, `.de
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.5_amd64.AppImage
-./RemindMe_0.3.5_amd64.AppImage
+chmod +x RemindMe_0.3.6_amd64.AppImage
+./RemindMe_0.3.6_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.5_amd64.deb
+sudo apt install ./RemindMe_0.3.6_amd64.deb
 ```
 
 Android: скопируйте APK на устройство, разрешите установку из неизвестных
 источников и откройте файл. APK подписан собственным релизным ключом, поэтому
 следующие версии должны быть подписаны тем же ключом, чтобы установиться поверх.
-Поддержка Android находится в бете: напоминания работают, пока приложение
-запущено, но Android может приостанавливать фоновые таймеры, поэтому для важных
-напоминаний держите приложение открытым.
+Поддержка Android находится в бете: foreground service держит таймеры в фоне и
+показывает живое уведомление с кнопками «Выпил», «Отложить» и «Пауза». В сборку
+также входят виджет на главный экран, плитка быстрых настроек, восстановление
+после перезагрузки и однократный запрос отключения оптимизации батареи.
 
 #### Установщик Windows
 
@@ -735,8 +739,9 @@ Rust-часть покрыта 22 тестами: расписание, пауз
 - GitHub API больше не блокирует обычную проверку обновлений: приложение сначала
   читает манифест `update.json`.
 - На Android нужно разрешить уведомления (`POST_NOTIFICATIONS`) при первом запуске.
-- Android может приостанавливать процесс приложения в фоне; напоминания работают
-  по возможности, пока приложение не открыто.
+- Foreground service держит Android-таймер активным и показывает интерактивное
+  уведомление; в экстремальных режимах экономии Android всё ещё может остановить
+  процесс, но следующий будильник и boot-receiver восстановят его.
 - APK для Android собран только для arm64 и подписан собственным ключом; он не
   распространяется через Google Play.
 - Установщик Windows в этом репозитории не подписан кодом; для установки
