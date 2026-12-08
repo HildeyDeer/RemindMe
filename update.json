@@ -1,13 +1,13 @@
 {
-  "version": "0.3.7",
-  "title": "RemindMe 0.3.7",
+  "version": "0.3.8",
+  "title": "RemindMe 0.3.8",
   "publishedAt": "2026-12-08T00:00:00Z",
-  "releaseUrl": "https://github.com/HildeyDeer/RemindMe/releases/tag/v0.3.7",
-  "notes": "RemindMe 0.3.7\n\nEnglish\n- Added Pro statistics with water charts, streaks, activity insights and hourly distribution.\n- Added offline Ed25519 license keys that unlock detailed statistics.\n- Mobile notification and permission settings are back: notifications, battery and exact alarms.\n- The collapsed notification now shows the timer, and the expanded card has stable button layout.\n\nРусский\n- Добавлена Pro-статистика с графиками воды, серией дней, активностью и распределением по часам.\n- Добавлены офлайн-ключи Ed25519, открывающие подробную статистику.\n- На мобильных вернулись настройки уведомлений и разрешений: уведомления, батарея и точные будильники.\n- В свёрнутом уведомлении теперь виден таймер, а развёрнутая карточка получила стабильную вёрстку кнопок.",
+  "releaseUrl": "https://github.com/HildeyDeer/RemindMe/releases/tag/v0.3.8",
+  "notes": "RemindMe 0.3.8\n\nEnglish\n- Added a statistics and Pro-key tutorial page.\n- Moved statistics to the header, left of pause.\n- Fixed the collapsed notification bottom edge and the expanded button layout.\n- Hidden the Done/Drink action outside practice sessions.\n- +5 min now keeps the snoozed timer visible; the snoozed ring shrinks again.\n- Added mask fades to changelog and statistics; removed the Pro active badge.\n\nРусский\n- В обучение добавлена страница статистики и Pro-ключей.\n- Статистика перенесена в шапку, слева от паузы.\n- Исправлена нижняя грань свёрнутого уведомления и вёрстка кнопок в развёрнутом.\n- Кнопка «Сделал/Выпил» скрыта вне практики.\n- «+5 мин» оставляет отложенный таймер в шторке; обводка отложенного таймера снова уменьшается.\n- В changelog и статистику добавлено mask-затухание; бейдж «Pro активен» убран.",
   "downloads": {
-    "windows": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.7/RemindMe_0.3.7_x64-setup.exe",
-    "linux": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.7/RemindMe_0.3.7_amd64.AppImage",
-    "android": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.7/RemindMe_0.3.7_arm64.apk",
+    "windows": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.8/RemindMe_0.3.8_x64-setup.exe",
+    "linux": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.8/RemindMe_0.3.8_amd64.AppImage",
+    "android": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.8/RemindMe_0.3.8_arm64.apk",
     "macos": ""
   }
 }

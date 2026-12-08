@@ -228,6 +228,15 @@ function AppView({ app }: { app: AppModel }) {
         <div className="top-actions">
           <button
             type="button"
+            className="icon-action"
+            onClick={() => setStatsOpen(true)}
+            aria-label={t("app.stats")}
+            title={t("app.stats")}
+          >
+            <StatsIcon size={18} />
+          </button>
+          <button
+            type="button"
             className="pause-all"
             disabled={app.busy}
             aria-label={paused ? t("app.resume") : t("app.pause")}
@@ -352,13 +361,6 @@ function AppView({ app }: { app: AppModel }) {
           <footer className="footer">
             <span>{t("app.footerHint")}</span>
             <div className="footer-actions">
-              <button
-                type="button"
-                className="footer-link"
-                onClick={() => setStatsOpen(true)}
-              >
-                <StatsIcon size={13} /> {t("app.stats")}
-              </button>
               <button
                 type="button"
                 className="footer-link"

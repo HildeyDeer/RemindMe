@@ -168,6 +168,9 @@ const ru = {
   "tutorial.page5.title": "Настройте под себя",
   "tutorial.page5.text":
     "В настройках меняются тема, язык, звук, уведомления и поведение окна. Там же можно открыть это обучение снова или отключить его при запуске.",
+  "tutorial.page6.title": "Статистика и Pro",
+  "tutorial.page6.text":
+    "Кнопка статистики в шапке открывает графики воды, серии дней и активности. Подробные графики открываются ключом Pro; ключ проверяется офлайн и хранится на устройстве.",
 
   "changelog.kicker": "Версия {version}",
   "changelog.check": "Проверить обновления",
@@ -349,6 +352,9 @@ const en: Record<TranslationKey, string> = {
   "tutorial.page5.title": "Make it yours",
   "tutorial.page5.text":
     "Settings let you change the theme, language, sound, notifications and window behavior. You can also reopen this guide or turn it off on startup.",
+  "tutorial.page6.title": "Statistics and Pro",
+  "tutorial.page6.text":
+    "The statistics button in the header opens water, streak and activity charts. Detailed charts are unlocked with a Pro key; the key is verified offline and stored on the device.",
 
   "changelog.kicker": "Version {version}",
   "changelog.check": "Check for updates",

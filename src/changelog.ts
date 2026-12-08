@@ -8,6 +8,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.8",
+    date: "08.12.2026",
+    changes: {
+      ru: [
+        "В обучение добавлена страница про статистику и Pro-ключи.",
+        "Кнопка статистики перенесена в шапку, слева от кнопки паузы.",
+        "В свёрнутом уведомлении больше не срезается нижняя грань карточки.",
+        "Кнопка «Сделал/Выпил» скрыта, когда таймер не находится в практике.",
+        "Кнопка «+5 мин» оставляет в шторке отложенный таймер, а не переключает на следующий.",
+        "Обводка таймера снова уменьшается в состоянии «Отложено».",
+        "В список изменений и статистику добавлено mask-затухание при прокрутке; бейдж «Pro активен» убран."
+      ],
+      en: [
+        "Added a statistics and Pro-key page to the tutorial.",
+        "Moved the statistics button to the header, left of the pause button.",
+        "The collapsed notification no longer clips the bottom edge of its card.",
+        "The Done/Drink button is hidden when the timer is not in a practice session.",
+        "The +5 min button keeps the snoozed timer in the shade instead of jumping to the next one.",
+        "The timer ring shrinks again in the Snoozed state.",
+        "Added mask fades to the changelog and statistics scroll areas; removed the Pro active badge."
+      ]
+    }
+  },
+  {
     version: "0.3.7",
     date: "08.12.2026",
     changes: {

@@ -14,6 +14,7 @@ import {
   EyeIcon,
   InfoIcon,
   SettingsIcon,
+  StatsIcon,
   StretchIcon,
   WaterIcon
 } from "./Icons";
@@ -28,7 +29,8 @@ type TutorialVisual =
   | "water"
   | "statuses"
   | "practice"
-  | "settings";
+  | "settings"
+  | "stats";
 
 interface TutorialStep {
   id: string;
@@ -67,6 +69,12 @@ const STEPS: TutorialStep[] = [
     visual: "settings",
     title: "tutorial.page5.title",
     text: "tutorial.page5.text"
+  },
+  {
+    id: "stats",
+    visual: "stats",
+    title: "tutorial.page6.title",
+    text: "tutorial.page6.text"
   }
 ];
 
@@ -346,22 +354,42 @@ function TutorialVisual({ visual }: { visual: TutorialVisual }) {
     );
   }
 
+  if (visual === "settings") {
+    return (
+      <div className="tutorial-visual tutorial-settings">
+        <span className="tutorial-setting-chip">
+          <SettingsIcon size={16} />
+          {t("settings.theme")}
+        </span>
+        <span className="tutorial-setting-chip tutorial-language-chip">
+          RU <span aria-hidden="true">/</span> EN
+        </span>
+        <span className="tutorial-setting-chip">
+          <InfoIcon size={16} />
+          {t("app.checkUpdates")}
+        </span>
+        <span className="tutorial-setting-chip">
+          <ClockIcon size={16} />
+          {t("settings.tutorial")}
+        </span>
+      </div>
+    );
+  }
+
   return (
-    <div className="tutorial-visual tutorial-settings">
+    <div className="tutorial-visual tutorial-stats">
+      <div className="tutorial-stats-bars" aria-hidden="true">
+        <span style={{ height: "35%" }} />
+        <span style={{ height: "62%" }} />
+        <span style={{ height: "48%" }} />
+        <span style={{ height: "82%" }} />
+        <span style={{ height: "70%" }} />
+        <span style={{ height: "95%" }} />
+        <span style={{ height: "58%" }} />
+      </div>
       <span className="tutorial-setting-chip">
-        <SettingsIcon size={16} />
-        {t("settings.theme")}
-      </span>
-      <span className="tutorial-setting-chip tutorial-language-chip">
-        RU <span aria-hidden="true">/</span> EN
-      </span>
-      <span className="tutorial-setting-chip">
-        <InfoIcon size={16} />
-        {t("app.checkUpdates")}
-      </span>
-      <span className="tutorial-setting-chip">
-        <ClockIcon size={16} />
-        {t("settings.tutorial")}
+        <StatsIcon size={16} />
+        {t("app.stats")} · Pro
       </span>
     </div>
   );

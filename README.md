@@ -13,7 +13,7 @@ It lives in the system tray and helps you take short breaks during work:
 - stand up and stretch;
 - rest your eyes.
 
-The current version is **0.3.7**.
+The current version is **0.3.8**.
 Repository: <https://github.com/HildeyDeer/RemindMe>
 
 ### Features
@@ -35,7 +35,7 @@ Repository: <https://github.com/HildeyDeer/RemindMe>
 - Version button with changelog and update checks that avoid GitHub API rate limits.
 - Android arm64 APK (beta).
 - Manual update-check results appear in a floating popup instead of shifting the layout.
-- Five-page guide covering reminders, water/workday, statuses, practice and settings.
+- Six-page guide covering reminders, water/workday, statuses, practice, settings and statistics.
 - Three dark themes: Graphite, Forest and Plum.
 - Native notifications, sound, tray behavior and always-on-top.
 - Minimized start and close-to-tray behavior.
@@ -130,7 +130,7 @@ commit the private key.
 
 #### Guide
 
-The five-page guide is shown on startup by default. It explains the three cards,
+The six-page guide is shown on startup by default. It explains the three cards,
 water and the workday, status colors, automatic practice completion and settings.
 You can reopen it from Settings or disable it on startup.
 
@@ -309,14 +309,14 @@ or build from source.
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.7_amd64.AppImage
-./RemindMe_0.3.7_amd64.AppImage
+chmod +x RemindMe_0.3.8_amd64.AppImage
+./RemindMe_0.3.8_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.7_amd64.deb
+sudo apt install ./RemindMe_0.3.8_amd64.deb
 ```
 
 Android: copy the APK to the device, allow installation from unknown sources
@@ -397,7 +397,7 @@ current water plan.
 - по желанию напоминает об отдыхе глаз.
 
 Приложение живёт в системном трее и не зависит от активности окна. Текущая
-версия — **0.3.7**.  
+версия — **0.3.8**.  
 Репозиторий: <https://github.com/HildeyDeer/RemindMe>
 
 ### Возможности
@@ -424,8 +424,8 @@ current water plan.
 - APK для Android arm64 (бета).
 - Результат ручной проверки обновлений показывается во всплывающем попапе и не
   ломает вёрстку.
-- Обучение из 5 страниц: напоминания, вода и рабочий день, статусы, практика и
-  настройки.
+- Обучение из 6 страниц: напоминания, вода и рабочий день, статусы, практика,
+  настройки и статистика.
 - Три тёмные темы: «Графит», «Хвоя», «Слива».
 - Нативные уведомления, звук, работа в трее и always-on-top.
 - Запуск свёрнутым и закрытие в трей.
@@ -522,9 +522,9 @@ node scripts/license-keygen.mjs <id-лицензии>
 
 #### Обучение
 
-Обучение из 5 страниц показывается при запуске по умолчанию. Оно объясняет три
+Обучение из 6 страниц показывается при запуске по умолчанию. Оно объясняет три
 карточки, воду и рабочий день, цвета статусов, автоматическое завершение
-практики и настройки. Его можно открыть повторно из настроек или отключить
+практики, настройки и статистику. Его можно открыть повторно из настроек или отключить
 показ при запуске.
 
 ### Значения по умолчанию
@@ -565,7 +565,7 @@ src/
   components/
     ReminderCard.tsx         карточка, таймер, обводка и практика
     SettingsPanel.tsx        настройки и валидация
-    Tutorial.tsx             обучение из 5 страниц
+    Tutorial.tsx             обучение из 6 страниц
     SelectMenu.tsx           тематические выпадающие меню
     TimePicker.tsx           тематический выбор HH:MM
     Toast.tsx                анимированный попап проверки обновлений
@@ -703,14 +703,14 @@ Windows-`.exe` на Linux не запускается. Нужен AppImage, `.de
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.7_amd64.AppImage
-./RemindMe_0.3.7_amd64.AppImage
+chmod +x RemindMe_0.3.8_amd64.AppImage
+./RemindMe_0.3.8_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.7_amd64.deb
+sudo apt install ./RemindMe_0.3.8_amd64.deb
 ```
 
 Android: скопируйте APK на устройство, разрешите установку из неизвестных

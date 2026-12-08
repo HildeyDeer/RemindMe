@@ -134,6 +134,21 @@ fn build_payload(state: &AppStateDto, alert: bool) -> AndroidTimerPayload {
         })
         .min_by_key(|(_, seconds)| *seconds);
 
+    // After the user taps "+5 min" the shade should keep showing the snoozed
+    // reminder instead of jumping to another timer that happens to be sooner.
+    let snoozed = state
+        .reminders
+        .iter()
+        .filter(|reminder| reminder.enabled)
+        .filter(|reminder| matches!(reminder.status, ReminderStatusDto::Snoozed))
+        .filter_map(|reminder| {
+            reminder
+                .remaining_seconds
+                .map(|seconds| (reminder, seconds))
+        })
+        .min_by_key(|(_, seconds)| *seconds);
+    let nearest = snoozed.or(nearest);
+
     if let Some((reminder, activity)) = activity {
         return payload_for(
             state,

@@ -7,6 +7,7 @@ import {
 
 import { useI18n } from "../i18n";
 import { CloseIcon } from "./Icons";
+import { ScrollRegion } from "./ScrollRegion";
 
 interface DialogFrameProps {
   title: string;
@@ -85,7 +86,7 @@ export function DialogFrame({
             <CloseIcon size={17} />
           </button>
         </header>
-        <div className="dialog-body">{children}</div>
+        <ScrollRegion className="dialog-body">{children}</ScrollRegion>
         <footer className="dialog-actions">{footer(beginClose)}</footer>
       </section>
     </div>

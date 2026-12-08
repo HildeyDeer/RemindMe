@@ -235,10 +235,6 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
       ) : stats ? (
         <div className="stats-content">
           <div className="stats-toolbar">
-            <div className="stats-badge">
-              <StatsIcon size={14} />
-              {copy.active}
-            </div>
             <div className="stats-range">
               <button
                 type="button"

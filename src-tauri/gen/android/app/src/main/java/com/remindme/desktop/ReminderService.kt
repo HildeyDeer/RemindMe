@@ -376,6 +376,11 @@ class ReminderService : Service() {
     val primaryAction = data.optString("primaryAction", "open")
     val primaryLabel = data.optString("primaryLabel", if (en) "Open" else "Открыть")
     val kind = data.optString("kind", "water")
+    val showPrimary = phase == "activity" || phase == "done" || phase == "off"
+    views.setViewVisibility(
+      R.id.notification_primary,
+      if (showPrimary) android.view.View.VISIBLE else android.view.View.GONE
+    )
     views.setTextViewText(R.id.notification_primary, primaryLabel)
     views.setOnClickPendingIntent(
       R.id.notification_primary,

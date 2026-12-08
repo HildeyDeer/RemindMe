@@ -79,7 +79,11 @@ class ReminderWidgetProvider : AppWidgetProvider() {
       }
 
       if (active) {
-        views.setViewVisibility(R.id.widget_primary, View.VISIBLE)
+        val showPrimary = phase == "activity" || phase == "done" || phase == "off"
+        views.setViewVisibility(
+          R.id.widget_primary,
+          if (showPrimary) View.VISIBLE else View.GONE
+        )
         views.setTextViewText(
           R.id.widget_primary,
           data.optString("primaryLabel", if (en) "Done" else "Готово")

@@ -109,7 +109,9 @@ export function ReminderCard({
       : Math.max(0, Math.min(1, displaySeconds / totalSeconds));
   const ringProgress = activity
     ? activityProgress
-    : reminder.status === "active" || reminder.status === "paused"
+    : reminder.status === "active" ||
+        reminder.status === "paused" ||
+        reminder.status === "snoozed"
       ? timerProgress
       : 1;
   const ringOffset = 100 * (1 - ringProgress);
