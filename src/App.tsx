@@ -3,7 +3,7 @@ import {
   isPermissionGranted,
   requestPermission,
 } from "@tauri-apps/plugin-notification";
-import { listen } from "@tauri-apps/api/event";
+import { addPluginListener } from "@tauri-apps/api/core";
 
 import { ChangelogDialog } from "./components/ChangelogDialog";
 import { ReminderCard } from "./components/ReminderCard";
@@ -49,10 +49,10 @@ function AppView({ app }: { app: AppModel }) {
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const tutorialInitialized = useRef(false);
-  const androidPendingChecked = useRef(false);
   const appRef = useRef(app);
   const updater = useUpdateChecker(Boolean(app.state), language);
   const colorTheme = app.state?.settings.colorTheme ?? "graphite";
+  const androidReady = Boolean(app.state);
   appRef.current = app;
 
   function applyAndroidAction(action: AndroidAction) {
@@ -102,32 +102,47 @@ function AppView({ app }: { app: AppModel }) {
       return;
     }
 
-    const listener = listen<AndroidAction>("reminder-action", (event) => {
-      applyAndroidAction(event.payload);
-    });
+    const listener = addPluginListener<AndroidAction>(
+      "remindme-native",
+      "reminder-action",
+      (payload) => {
+        applyAndroidAction(payload);
+      }
+    ).catch(() => null);
 
     return () => {
-      void listener.then((unlisten) => unlisten());
+      void listener.then((registration) => registration?.unregister());
     };
   }, []);
 
   useEffect(() => {
-    if (!IS_MOBILE || !app.state || androidPendingChecked.current) {
+    if (!IS_MOBILE || !androidReady) {
       return;
     }
 
-    androidPendingChecked.current = true;
-    void (async () => {
+    let cancelled = false;
+
+    async function drainPendingAction() {
       try {
         const pending = await takeAndroidAction();
-        if (pending) {
+        if (pending && !cancelled) {
           applyAndroidAction(pending);
         }
       } catch {
         // The pending action file is optional.
       }
-    })();
-  }, [app.state]);
+    }
+
+    void drainPendingAction();
+    const timer = window.setInterval(() => {
+      void drainPendingAction();
+    }, 1_500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [androidReady]);
 
   useEffect(() => {
     if (!app.state || tutorialInitialized.current) {
