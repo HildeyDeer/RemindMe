@@ -495,28 +495,30 @@ export function SettingsPanel({
               </label>
             )}
 
-            <label className="setting-row">
-              <span>
-                <strong>{t("settings.nativeNotifications")}</strong>
-                <small>{t("settings.nativeNotificationsHint")}</small>
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  checked={draft.showNativeNotifications}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    setBoolean(
-                      "showNativeNotifications",
-                      event.currentTarget.checked
-                    )
-                  }
-                />
-                <span className="switch-track" aria-hidden="true">
-                  <span className="switch-thumb" />
+            {!IS_MOBILE && (
+              <label className="setting-row">
+                <span>
+                  <strong>{t("settings.nativeNotifications")}</strong>
+                  <small>{t("settings.nativeNotificationsHint")}</small>
                 </span>
-              </span>
-            </label>
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    checked={draft.showNativeNotifications}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      setBoolean(
+                        "showNativeNotifications",
+                        event.currentTarget.checked
+                      )
+                    }
+                  />
+                  <span className="switch-track" aria-hidden="true">
+                    <span className="switch-thumb" />
+                  </span>
+                </span>
+              </label>
+            )}
 
             {!IS_MOBILE && (
               <label className="setting-row">
