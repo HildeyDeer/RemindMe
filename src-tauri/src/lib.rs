@@ -6,11 +6,14 @@ mod settings;
 mod sound;
 mod state;
 mod timer;
+#[cfg(desktop)]
 mod tray;
 
 use std::sync::Arc;
 
-use tauri::{Manager, RunEvent, WindowEvent};
+#[cfg(desktop)]
+use tauri::WindowEvent;
+use tauri::{Manager, RunEvent};
 
 use crate::core::AppCore;
 use crate::settings::SettingsDto;
@@ -19,6 +22,7 @@ use crate::settings::SettingsDto;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .setup(|app| {
             let handle = app.handle().clone();
@@ -31,7 +35,9 @@ pub fn run() {
                 }
             };
 
+            #[cfg(desktop)]
             let start_minimized = loaded_settings.start_minimized;
+            #[cfg(desktop)]
             let always_on_top = loaded_settings.always_on_top;
             let window_title = loaded_settings.language.window_title();
             let water_plan = settings::load_water_plan(&handle);
@@ -42,13 +48,17 @@ pub fn run() {
             ));
 
             app.manage(Arc::clone(&core));
+            #[cfg(desktop)]
             tray::setup(&handle)?;
 
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_title(window_title);
-                let _ = window.set_always_on_top(always_on_top);
-                if start_minimized {
-                    let _ = window.hide();
+                #[cfg(desktop)]
+                {
+                    let _ = window.set_always_on_top(always_on_top);
+                    if start_minimized {
+                        let _ = window.hide();
+                    }
                 }
             }
 
@@ -56,15 +66,22 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if window.label() != "main" {
-                return;
-            }
+            #[cfg(desktop)]
+            {
+                if window.label() != "main" {
+                    return;
+                }
 
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                // Крестик скрывает окно в трей. Полный выход — только через
-                // меню трея «Выход».
-                api.prevent_close();
-                let _ = window.hide();
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    // Крестик скрывает окно в трей. Полный выход — только через
+                    // меню трея «Выход».
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+            #[cfg(mobile)]
+            {
+                let _ = (window, event);
             }
         })
         .invoke_handler(tauri::generate_handler![

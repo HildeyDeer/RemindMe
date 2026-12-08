@@ -7,7 +7,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::settings::{self, SettingsDto};
 use crate::state::{now_ms, AppStateDto, ReminderFiredDto, ReminderKind, RuntimeState, WaterPlan};
-use crate::{notifications, sound, timer, tray};
+#[cfg(desktop)]
+use crate::tray;
+use crate::{notifications, sound, timer};
 
 pub struct AppCore {
     app: AppHandle,
@@ -245,6 +247,7 @@ impl AppCore {
         let water_save_result = settings::save_water_plan(&self.app, &water_plan);
 
         self.reschedule_timers();
+        #[cfg(desktop)]
         tray::update(&self.app, &snapshot);
         self.apply_window_preferences(&snapshot.settings);
 
@@ -273,6 +276,7 @@ impl AppCore {
     }
 
     fn apply_window_preferences(&self, settings: &SettingsDto) {
+        #[cfg(desktop)]
         if let Some(window) = self.app.get_webview_window("main") {
             if let Err(error) = window.set_title(settings.language.window_title()) {
                 eprintln!("Не удалось изменить заголовок окна: {error}");
@@ -281,6 +285,8 @@ impl AppCore {
                 eprintln!("Не удалось изменить always-on-top: {error}");
             }
         }
+        #[cfg(mobile)]
+        let _ = settings;
     }
 
     pub(crate) fn reschedule_timers(self: &Arc<Self>) {

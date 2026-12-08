@@ -18,9 +18,12 @@ pub fn get_settings(core: State<'_, Arc<AppCore>>) -> SettingsDto {
 
 #[tauri::command]
 pub fn minimize_main_window(app: tauri::AppHandle) {
+    #[cfg(desktop)]
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.minimize();
     }
+    #[cfg(mobile)]
+    let _ = app;
 }
 
 #[tauri::command]
@@ -31,8 +34,12 @@ pub fn hide_main_window(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
-pub fn open_external_url(url: String, core: State<'_, Arc<AppCore>>) -> Result<(), String> {
-    crate::external::open_url(&url, core.settings().language)
+pub fn open_external_url(
+    app: tauri::AppHandle,
+    url: String,
+    core: State<'_, Arc<AppCore>>,
+) -> Result<(), String> {
+    crate::external::open_url(&app, &url, core.settings().language)
 }
 
 #[tauri::command]

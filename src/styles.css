@@ -2509,3 +2509,45 @@ p {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Android / iOS layout: edge-to-edge with safe areas and no desktop window chrome. */
+.app-shell.is-mobile {
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.app-shell.is-mobile .topbar {
+  flex-basis: 54px;
+  padding-right: max(14px, env(safe-area-inset-right));
+  padding-left: max(14px, env(safe-area-inset-left));
+}
+
+.app-shell.is-mobile .topbar-drag {
+  display: none;
+}
+
+.app-shell.is-mobile .brand h1 {
+  font-size: 17px;
+}
+
+.app-shell.is-mobile .window-separator {
+  display: none;
+}
+
+.app-shell.is-mobile .app-content {
+  padding-right: max(14px, env(safe-area-inset-right));
+  padding-bottom: 14px;
+  padding-left: max(14px, env(safe-area-inset-left));
+}
+
+.app-shell.is-mobile .icon-action,
+.app-shell.is-mobile .window-action {
+  width: 36px;
+  height: 36px;
+}
+
+.app-shell.is-mobile .pause-all {
+  min-width: 36px;
+  height: 36px;
+}

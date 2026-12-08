@@ -6,7 +6,7 @@ const RELEASES_API =
   "https://api.github.com/repos/HildeyDeer/RemindMe/releases/latest";
 const RELEASES_PAGE = "https://github.com/HildeyDeer/RemindMe/releases/latest";
 
-type Platform = "windows" | "macos" | "linux" | "other";
+type Platform = "windows" | "macos" | "linux" | "android" | "other";
 
 interface UpdateManifest {
   version?: string;
@@ -149,7 +149,7 @@ function detectPlatform(): Platform {
     return "windows";
   }
   if (agent.includes("android")) {
-    return "other";
+    return "android";
   }
   if (agent.includes("linux")) {
     return "linux";
@@ -171,7 +171,9 @@ function pickAsset(
         ? [/\.appimage$/i, /linux.*\.zip$/i, /\.deb$/i, /\.rpm$/i, /\.zip$/i]
         : platform === "macos"
           ? [/\.dmg$/i, /macos.*\.zip$/i, /\.zip$/i]
-          : [/\.zip$/i, /\.appimage$/i, /\.exe$/i, /\.dmg$/i];
+          : platform === "android"
+            ? [/\.apk$/i, /\.aab$/i]
+            : [/\.zip$/i, /\.appimage$/i, /\.exe$/i, /\.dmg$/i];
 
   for (const pattern of patterns) {
     const match = assets.find((asset) => pattern.test(asset.name));

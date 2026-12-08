@@ -11,7 +11,7 @@ release/
 
 # Rust / Tauri build artifacts
 src-tauri/target/
-src-tauri/gen/
+src-tauri/gen/schemas/
 installer/target/
 installer/gen/
 installer/payload/*

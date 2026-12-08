@@ -33,6 +33,7 @@ Repository: <https://github.com/HildeyDeer/RemindMe>
 - Russian and English interface with a language switch in the header.
 - Localized notifications, tray menu and window title.
 - Version button with changelog and update checks that avoid GitHub API rate limits.
+- Android arm64 APK (beta).
 - Manual update-check results appear in a floating popup instead of shifting the layout.
 - Five-page guide covering reminders, water/workday, statuses, practice and settings.
 - Three dark themes: Graphite, Forest and Plum.
@@ -262,13 +263,29 @@ Output:
 - macOS: `.dmg` / `.app`
 - Linux: `.deb` / `.AppImage` / `.rpm`, depending on the target.
 
+#### Android
+
+Prerequisites: JDK 17, Android SDK platform/build-tools, NDK 27.2 and the
+`aarch64-linux-android` Rust target. Set `ANDROID_HOME`, `NDK_HOME` and
+`JAVA_HOME`, then run:
+
+```bash
+npx tauri android build --apk -t aarch64
+```
+
+The Android project lives in `src-tauri/gen/android`. Release builds are signed
+automatically when `src-tauri/gen/android/keystore.properties` exists. Keep that
+file and its keystore private; future APK updates must be signed with the same
+key.
+
 #### Release downloads
 
 Windows and Linux builds are published on GitHub Releases. Installers are
 platform-specific:
 
 - Windows: `RemindMe_*_x64-setup.exe`;
-- Linux x64: `RemindMe_*_amd64.AppImage` or `RemindMe_*_amd64.deb`.
+- Linux x64: `RemindMe_*_amd64.AppImage` or `RemindMe_*_amd64.deb`;
+- Android arm64: `RemindMe_*_arm64.apk`.
 
 The Windows `.exe` does not run on Linux. Use the AppImage, the `.deb` package,
 or build from source.
@@ -285,6 +302,12 @@ Debian/Ubuntu `.deb`:
 ```bash
 sudo apt install ./RemindMe_0.3.4_amd64.deb
 ```
+
+Android: copy the APK to the device, allow installation from unknown sources
+and open it. The APK is signed with a self-signed release key, so future
+versions must be signed with the same key to install over it. Android support
+is a beta: reminders work while the app is running, but Android may pause
+background timers, so keep the app open for critical reminders.
 
 #### Windows installer
 
@@ -334,8 +357,14 @@ current water plan.
 - Sound falls back to `canberra-gtk-play`, `paplay` or `aplay` on Linux.
 - GitHub API rate limits no longer block normal update checks; the app reads the
   raw `update.json` manifest first.
-- The app is not code-signed in this repository; the browser download is opened
-  for manual installation.
+- Android notifications need the `POST_NOTIFICATIONS` permission granted on
+  first launch.
+- Android may pause the app process in the background; reminders are best-effort
+  when the app is not open.
+- The Android APK is arm64-only and signed with a self-signed key; it is not
+  distributed through Google Play.
+- The Windows installer is not code-signed in this repository; the browser
+  download is opened for manual installation.
 
 ---
 
@@ -373,6 +402,7 @@ current water plan.
 - Русский и английский интерфейс с переключателем языка в шапке.
 - Локализованные уведомления, меню трея и заголовок окна.
 - Кнопка версии с changelog и проверкой обновлений без лимитов GitHub API.
+- APK для Android arm64 (бета).
 - Результат ручной проверки обновлений показывается во всплывающем попапе и не
   ломает вёрстку.
 - Обучение из 5 страниц: напоминания, вода и рабочий день, статусы, практика и
@@ -608,13 +638,29 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1
 - macOS: `.dmg` / `.app`
 - Linux: `.deb` / `.AppImage` / `.rpm` — в зависимости от цели.
 
+#### Android
+
+Нужны JDK 17, Android SDK platform/build-tools, NDK 27.2 и Rust-цель
+`aarch64-linux-android`. Задайте `ANDROID_HOME`, `NDK_HOME` и `JAVA_HOME`,
+затем выполните:
+
+```bash
+npx tauri android build --apk -t aarch64
+```
+
+Android-проект находится в `src-tauri/gen/android`. Релизные сборки подписываются
+автоматически, если существует `src-tauri/gen/android/keystore.properties`.
+Храните этот файл и keystore в тайне; следующие APK должны быть подписаны тем же
+ключом.
+
 #### Загрузка релиза
 
 Сборки для Windows и Linux публикуются в GitHub Releases. Установщики
 платформозависимые:
 
 - Windows: `RemindMe_*_x64-setup.exe`;
-- Linux x64: `RemindMe_*_amd64.AppImage` или `RemindMe_*_amd64.deb`.
+- Linux x64: `RemindMe_*_amd64.AppImage` или `RemindMe_*_amd64.deb`;
+- Android arm64: `RemindMe_*_arm64.apk`.
 
 Windows-`.exe` на Linux не запускается. Нужен AppImage, `.deb` или сборка из
 исходников.
@@ -631,6 +677,13 @@ Debian/Ubuntu `.deb`:
 ```bash
 sudo apt install ./RemindMe_0.3.4_amd64.deb
 ```
+
+Android: скопируйте APK на устройство, разрешите установку из неизвестных
+источников и откройте файл. APK подписан собственным релизным ключом, поэтому
+следующие версии должны быть подписаны тем же ключом, чтобы установиться поверх.
+Поддержка Android находится в бете: напоминания работают, пока приложение
+запущено, но Android может приостанавливать фоновые таймеры, поэтому для важных
+напоминаний держите приложение открытым.
 
 #### Установщик Windows
 
@@ -679,6 +732,12 @@ Rust-часть покрыта 22 тестами: расписание, пауз
 - Поведение трея на Linux зависит от окружения и AppIndicator.
 - Для уведомлений на Linux нужен работающий notification daemon.
 - Звук на Linux использует fallback: `canberra-gtk-play`, `paplay` или `aplay`.
-- GitHub API может временно ограничивать проверку обновлений.
-- Приложение в этом репозитории не подписано; для установки открывается
-  страница загрузки релиза в браузере.
+- GitHub API больше не блокирует обычную проверку обновлений: приложение сначала
+  читает манифест `update.json`.
+- На Android нужно разрешить уведомления (`POST_NOTIFICATIONS`) при первом запуске.
+- Android может приостанавливать процесс приложения в фоне; напоминания работают
+  по возможности, пока приложение не открыто.
+- APK для Android собран только для arm64 и подписан собственным ключом; он не
+  распространяется через Google Play.
+- Установщик Windows в этом репозитории не подписан кодом; для установки
+  открывается страница загрузки релиза в браузере.

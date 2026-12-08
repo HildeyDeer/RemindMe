@@ -9,17 +9,19 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "0.3.4",
-    date: "07.12.2026",
+    date: "08.12.2026",
     changes: {
       ru: [
         "Проверка обновлений больше не зависит от GitHub API с ограничением запросов: приложение сначала читает лёгкий манифест update.json.",
         "Автоматическая и ручная проверка снова работают даже после исчерпания лимита GitHub API.",
-        "GitHub API остаётся только запасным источником, если манифест недоступен."
+        "GitHub API остаётся только запасным источником, если манифест недоступен.",
+        "Добавлена бета-версия для Android (arm64 APK): мобильный интерфейс, запрос разрешения на уведомления и открытие ссылок через системный браузер."
       ],
       en: [
         "Update checks no longer depend on the rate-limited GitHub API: the app reads a lightweight update.json manifest first.",
         "Automatic and manual checks work again even after the GitHub API rate limit is exhausted.",
-        "The GitHub API remains only as a fallback when the manifest is unreachable."
+        "The GitHub API remains only as a fallback when the manifest is unreachable.",
+        "Added an Android beta (arm64 APK): mobile layout, notification permission request and system-browser links."
       ]
     }
   },

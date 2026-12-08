@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  isPermissionGranted,
+  requestPermission,
+} from "@tauri-apps/plugin-notification";
+
 import { ChangelogDialog } from "./components/ChangelogDialog";
 import { ReminderCard } from "./components/ReminderCard";
 import { ScrollRegion } from "./components/ScrollRegion";
@@ -19,6 +24,7 @@ import { useAppState } from "./hooks/useAppState";
 import { useUpdateChecker } from "./hooks/useUpdateChecker";
 import { I18nProvider, useI18n } from "./i18n";
 import { hideMainWindow, minimizeMainWindow, openExternalUrl } from "./api";
+import { IS_MOBILE } from "./platform";
 import { APP_VERSION } from "./version";
 import type { Language } from "./types";
 
@@ -47,6 +53,28 @@ function AppView({ app }: { app: AppModel }) {
   useEffect(() => {
     document.documentElement.dataset.theme = colorTheme;
   }, [colorTheme]);
+
+  useEffect(() => {
+    if (!IS_MOBILE) {
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const granted = await isPermissionGranted();
+        if (!granted && !cancelled) {
+          await requestPermission();
+        }
+      } catch {
+        // Notification permission is best-effort; reminders still work in-app.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!app.state || tutorialInitialized.current) {
@@ -110,7 +138,10 @@ function AppView({ app }: { app: AppModel }) {
   }
 
   return (
-    <main className="app-shell" aria-busy={app.busy}>
+    <main
+      className={`app-shell ${IS_MOBILE ? "is-mobile" : ""}`}
+      aria-busy={app.busy}
+    >
       <header className="topbar">
         <div className="brand" data-tauri-drag-region>
           <span className="brand-mark" aria-hidden="true">
@@ -169,24 +200,28 @@ function AppView({ app }: { app: AppModel }) {
             <SettingsIcon size={18} />
           </button>
           <span className="window-separator" aria-hidden="true" />
-          <button
-            type="button"
-            className="window-action"
-            onClick={() => void minimizeMainWindow()}
-            aria-label={t("app.minimize")}
-            title={t("app.minimize")}
-          >
-            <MinimizeIcon size={14} />
-          </button>
-          <button
-            type="button"
-            className="window-action window-action-close"
-            onClick={() => void hideMainWindow()}
-            aria-label={t("app.closeWindow")}
-            title={t("app.closeWindow")}
-          >
-            <CloseIcon size={14} />
-          </button>
+          {!IS_MOBILE && (
+            <>
+              <button
+                type="button"
+                className="window-action"
+                onClick={() => void minimizeMainWindow()}
+                aria-label={t("app.minimize")}
+                title={t("app.minimize")}
+              >
+                <MinimizeIcon size={14} />
+              </button>
+              <button
+                type="button"
+                className="window-action window-action-close"
+                onClick={() => void hideMainWindow()}
+                aria-label={t("app.closeWindow")}
+                title={t("app.closeWindow")}
+              >
+                <CloseIcon size={14} />
+              </button>
+            </>
+          )}
         </div>
       </header>
 

@@ -23,7 +23,7 @@ pub fn send_native(
     if let Some(icon) = notification_icon(app) {
         builder = builder.icon(icon.to_string_lossy().to_string());
     }
-    if sound_enabled {
+    if sound_enabled && !cfg!(target_os = "android") {
         builder = builder.sound(notification_sound_name());
     }
 
@@ -64,11 +64,13 @@ fn notification_sound_name() -> &'static str {
 pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
+        #[cfg(desktop)]
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
 }
 
+#[cfg(desktop)]
 pub fn toggle_main_window(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;

@@ -23,7 +23,7 @@ pub fn play() {
         let _ = spawn_and_reap("/usr/bin/afplay", &["/System/Library/Sounds/Glass.aiff"]);
     }
 
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
     {
         if spawn_and_reap("canberra-gtk-play", &["-i", "message"]) {
             return;
@@ -38,7 +38,7 @@ pub fn play() {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
 fn spawn_and_reap(program: &str, args: &[&str]) -> bool {
     match std::process::Command::new(program).args(args).spawn() {
         Ok(mut child) => {

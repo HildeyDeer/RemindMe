@@ -8,6 +8,7 @@ import {
 } from "../i18n";
 import type { ColorTheme, ReminderKind, Settings } from "../types";
 import { REMINDER_KINDS } from "../types";
+import { IS_MOBILE } from "../platform";
 import {
   BottleIcon,
   CloseIcon,
@@ -472,25 +473,27 @@ export function SettingsPanel({
           <section className="settings-section">
             <h3>{t("settings.behavior")}</h3>
 
-            <label className="setting-row">
-              <span>
-                <strong>{t("settings.alwaysOnTop")}</strong>
-                <small>{t("settings.alwaysOnTopHint")}</small>
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  checked={draft.alwaysOnTop}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    setBoolean("alwaysOnTop", event.currentTarget.checked)
-                  }
-                />
-                <span className="switch-track" aria-hidden="true">
-                  <span className="switch-thumb" />
+            {!IS_MOBILE && (
+              <label className="setting-row">
+                <span>
+                  <strong>{t("settings.alwaysOnTop")}</strong>
+                  <small>{t("settings.alwaysOnTopHint")}</small>
                 </span>
-              </span>
-            </label>
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    checked={draft.alwaysOnTop}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      setBoolean("alwaysOnTop", event.currentTarget.checked)
+                    }
+                  />
+                  <span className="switch-track" aria-hidden="true">
+                    <span className="switch-thumb" />
+                  </span>
+                </span>
+              </label>
+            )}
 
             <label className="setting-row">
               <span>
@@ -515,70 +518,76 @@ export function SettingsPanel({
               </span>
             </label>
 
-            <label className="setting-row">
-              <span>
-                <strong>
-                  <VolumeIcon size={15} /> {t("settings.sound")}
-                </strong>
-                <small>{t("settings.soundHint")}</small>
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  checked={draft.soundEnabled}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    setBoolean("soundEnabled", event.currentTarget.checked)
-                  }
-                />
-                <span className="switch-track" aria-hidden="true">
-                  <span className="switch-thumb" />
+            {!IS_MOBILE && (
+              <label className="setting-row">
+                <span>
+                  <strong>
+                    <VolumeIcon size={15} /> {t("settings.sound")}
+                  </strong>
+                  <small>{t("settings.soundHint")}</small>
                 </span>
-              </span>
-            </label>
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    checked={draft.soundEnabled}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      setBoolean("soundEnabled", event.currentTarget.checked)
+                    }
+                  />
+                  <span className="switch-track" aria-hidden="true">
+                    <span className="switch-thumb" />
+                  </span>
+                </span>
+              </label>
+            )}
 
-            <label className="setting-row">
-              <span>
-                <strong>{t("settings.showWindow")}</strong>
-                <small>{t("settings.showWindowHint")}</small>
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  checked={draft.showWindowOnReminder}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    setBoolean(
-                      "showWindowOnReminder",
-                      event.currentTarget.checked
-                    )
-                  }
-                />
-                <span className="switch-track" aria-hidden="true">
-                  <span className="switch-thumb" />
+            {!IS_MOBILE && (
+              <label className="setting-row">
+                <span>
+                  <strong>{t("settings.showWindow")}</strong>
+                  <small>{t("settings.showWindowHint")}</small>
                 </span>
-              </span>
-            </label>
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    checked={draft.showWindowOnReminder}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      setBoolean(
+                        "showWindowOnReminder",
+                        event.currentTarget.checked
+                      )
+                    }
+                  />
+                  <span className="switch-track" aria-hidden="true">
+                    <span className="switch-thumb" />
+                  </span>
+                </span>
+              </label>
+            )}
 
-            <label className="setting-row">
-              <span>
-                <strong>{t("settings.startMinimized")}</strong>
-                <small>{t("settings.startMinimizedHint")}</small>
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  checked={draft.startMinimized}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    setBoolean("startMinimized", event.currentTarget.checked)
-                  }
-                />
-                <span className="switch-track" aria-hidden="true">
-                  <span className="switch-thumb" />
+            {!IS_MOBILE && (
+              <label className="setting-row">
+                <span>
+                  <strong>{t("settings.startMinimized")}</strong>
+                  <small>{t("settings.startMinimizedHint")}</small>
                 </span>
-              </span>
-            </label>
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    checked={draft.startMinimized}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      setBoolean("startMinimized", event.currentTarget.checked)
+                    }
+                  />
+                  <span className="switch-track" aria-hidden="true">
+                    <span className="switch-thumb" />
+                  </span>
+                </span>
+              </label>
+            )}
 
             <label className="setting-row">
               <span>
