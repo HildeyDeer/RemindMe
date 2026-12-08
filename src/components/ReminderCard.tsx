@@ -99,9 +99,11 @@ export function ReminderCard({
   const waterInterval = waterPlan?.intervalMinutes ?? 0;
   const totalSeconds = Math.max(
     1,
-    (reminder.kind === "water" && waterInterval > 0
-      ? waterInterval
-      : reminder.intervalMinutes) * 60
+    (reminder.status === "snoozed"
+      ? snoozeMinutes
+      : reminder.kind === "water" && waterInterval > 0
+        ? waterInterval
+        : reminder.intervalMinutes) * 60
   );
   const timerProgress =
     displaySeconds === null
