@@ -170,6 +170,15 @@ class ReminderService : Service() {
         data.put("paused", paused)
         data.put("phase", if (paused) "paused" else "active")
       }
+      "open" -> {
+        startActivity(
+          Intent(this, MainActivity::class.java)
+            .putExtra("remindme_action", "open")
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        return
+      }
       else -> return
     }
 
