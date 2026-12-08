@@ -229,7 +229,7 @@ impl HistoryStore {
             days,
             entries,
             total_water_ml: total_water,
-            average_water_ml: if days > 0 { total_water / days } else { 0 },
+            average_water_ml: total_water.checked_div(days).unwrap_or(0),
             goal_days,
             streak,
             total_stretch,
