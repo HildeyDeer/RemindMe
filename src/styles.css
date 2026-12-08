@@ -2513,14 +2513,18 @@ p {
 /* Android / iOS layout: edge-to-edge with safe areas and no desktop window chrome. */
 .app-shell.is-mobile {
   height: 100dvh;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding: 0 0 env(safe-area-inset-bottom);
+  background: var(--bg);
 }
 
+/* The header itself paints the status-bar/notch area in the app surface color. */
 .app-shell.is-mobile .topbar {
-  flex-basis: 54px;
+  flex: 0 0 auto;
+  min-height: calc(54px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
   padding-right: max(14px, env(safe-area-inset-right));
   padding-left: max(14px, env(safe-area-inset-left));
+  background: var(--surface);
 }
 
 .app-shell.is-mobile .topbar-drag {
@@ -2550,4 +2554,20 @@ p {
 .app-shell.is-mobile .pause-all {
   min-width: 36px;
   height: 36px;
+}
+
+/* Dialogs and settings must stay below the camera/status bar and above the
+   navigation bar on edge-to-edge Android screens. */
+html[data-mobile="true"] .modal-backdrop {
+  padding-top: calc(16px + env(safe-area-inset-top));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  padding-left: max(16px, env(safe-area-inset-left));
+}
+
+html[data-mobile="true"] .settings-panel,
+html[data-mobile="true"] .dialog-panel {
+  max-height: calc(
+    100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
 }

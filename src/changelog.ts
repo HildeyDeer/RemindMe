@@ -8,6 +8,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.5",
+    date: "08.12.2026",
+    changes: {
+      ru: [
+        "На Android таймер снова идёт: мобильный тикер больше не зависит от проверки видимости окна, которая не работает на телефонах.",
+        "Иконка Android-приложения обновлена в стиле десктопной иконки.",
+        "Верхний хедер на мобильных окрашивает область статус-бара и камеры в цвет приложения.",
+        "Настройки и диалоги больше не заходят под статус-бар и навигационную панель."
+      ],
+      en: [
+        "The timer works on Android again: the mobile ticker no longer depends on a window-visibility check that is unsupported on phones.",
+        "The Android app icon now matches the desktop icon style.",
+        "The mobile header paints the status-bar and camera-cutout area in the app color.",
+        "Settings and dialogs no longer extend under the status bar or navigation bar."
+      ]
+    }
+  },
+  {
     version: "0.3.4",
     date: "08.12.2026",
     changes: {

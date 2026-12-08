@@ -1,13 +1,13 @@
 {
-  "version": "0.3.4",
-  "title": "RemindMe 0.3.4",
+  "version": "0.3.5",
+  "title": "RemindMe 0.3.5",
   "publishedAt": "2026-12-08T00:00:00Z",
-  "releaseUrl": "https://github.com/HildeyDeer/RemindMe/releases/tag/v0.3.4",
-  "notes": "RemindMe 0.3.4\n\nEnglish\n- Update checks now read a lightweight manifest, so they no longer hit GitHub API rate limits.\n- Automatic and manual update checks work reliably again.\n- The GitHub API is only used as a fallback when the manifest is unreachable.\n- Added an Android beta (arm64 APK) with a mobile layout and notification permission request.\n\nРусский\n- Проверка обновлений теперь читает лёгкий манифест и больше не упирается в лимиты GitHub API.\n- Автоматическая и ручная проверка снова работают надёжно.\n- GitHub API используется только как запасной источник, если манифест недоступен.\n- Добавлена бета-версия для Android (arm64 APK): мобильный интерфейс и запрос разрешения на уведомления.",
+  "releaseUrl": "https://github.com/HildeyDeer/RemindMe/releases/tag/v0.3.5",
+  "notes": "RemindMe 0.3.5\n\nEnglish\n- The timer works on Android again: the mobile ticker no longer depends on a window-visibility check that is unsupported on phones.\n- The Android app icon now matches the desktop icon style.\n- The mobile header paints the status-bar and camera-cutout area in the app color.\n- Settings and dialogs no longer extend under the status bar or navigation bar.\n\nРусский\n- На Android таймер снова идёт: мобильный тикер больше не зависит от проверки видимости окна, которая не работает на телефонах.\n- Иконка Android-приложения обновлена в стиле десктопной иконки.\n- Верхний хедер на мобильных окрашивает область статус-бара и камеры в цвет приложения.\n- Настройки и диалоги больше не заходят под статус-бар и навигационную панель.",
   "downloads": {
-    "windows": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.4/RemindMe_0.3.4_x64-setup.exe",
-    "linux": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.4/RemindMe_0.3.4_amd64.AppImage",
-    "android": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.4/RemindMe_0.3.4_arm64.apk",
+    "windows": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.5/RemindMe_0.3.5_x64-setup.exe",
+    "linux": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.5/RemindMe_0.3.5_amd64.AppImage",
+    "android": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.5/RemindMe_0.3.5_arm64.apk",
     "macos": ""
   }
 }

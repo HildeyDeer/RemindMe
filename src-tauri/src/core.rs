@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
+#[cfg(desktop)]
+use tauri::Manager;
 use tokio_util::sync::CancellationToken;
 
 use crate::settings::{self, SettingsDto};
@@ -94,6 +96,11 @@ impl AppCore {
             self.reschedule_timers();
         }
 
+        // Android reports the window as not visible/minimized even when the
+        // webview is in the foreground, which would freeze the countdown.
+        // On mobile the ticker always emits; Android pauses the process itself
+        // when the app goes to the background.
+        #[cfg(desktop)]
         if !self.main_window_visible() {
             return;
         }
@@ -102,6 +109,7 @@ impl AppCore {
         }
     }
 
+    #[cfg(desktop)]
     fn main_window_visible(&self) -> bool {
         let Some(window) = self.app.get_webview_window("main") else {
             return false;
