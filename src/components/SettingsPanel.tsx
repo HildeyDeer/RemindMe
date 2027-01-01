@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
-  formatVolume,
   sipWord,
   useI18n,
   type TranslationKey
@@ -78,10 +77,6 @@ const REMINDER_HINTS: Record<ReminderKind, TranslationKey> = {
   eyes: "settings.eyesHint"
 };
 
-const BOTTLE_VALUES = [350, 500, 750, 1_000, 1_500, 2_000];
-
-const DAILY_LIMIT_VALUES = [0, 1_000, 1_500, 2_000, 2_500, 3_000];
-
 const THEMES: ColorTheme[] = ["graphite", "forest", "plum"];
 
 const THEME_KEYS: Record<ColorTheme, TranslationKey> = {
@@ -104,6 +99,10 @@ export function SettingsPanel({
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
   const [permissions, setPermissions] = useState<AndroidPermissions | null>(null);
+  const [bottleInput, setBottleInput] = useState(() => String(settings.bottleVolumeMl));
+  const [dailyLimitInput, setDailyLimitInput] = useState(() =>
+    settings.dailyWaterLimitMl === null ? "" : String(settings.dailyWaterLimitMl)
+  );
   const closedRef = useRef(false);
   const closeTimer = useRef<number | null>(null);
 
@@ -168,14 +167,7 @@ export function SettingsPanel({
   const portion = waterPortionMl(draft.bottleVolumeMl);
   const sips = waterSipCount(portion);
   const sipsLabel = sipWord(language, sips, t);
-  const bottleOptions = BOTTLE_VALUES.map((value) => ({
-    value,
-    label: formatVolume(value, language)
-  }));
-  const dailyLimitOptions = DAILY_LIMIT_VALUES.map((value) => ({
-    value,
-    label: value === 0 ? t("settings.noLimit") : formatVolume(value, language)
-  }));
+  const millilitres = language === "ru" ? "мл" : "ml";
 
   function beginClose(force = false, after?: () => void) {
     if (closedRef.current || (!force && (busy || saving))) {
@@ -221,9 +213,14 @@ export function SettingsPanel({
     setDraft((current) => ({ ...current, snoozeMinutes }));
   }
 
-  function setBottleVolume(bottleVolumeMl: number) {
+  function changeBottleVolume(value: string) {
+    const digits = value.replace(/\D/g, "").slice(0, 4);
+    setBottleInput(digits);
     clearError("bottleVolumeMl");
-    setDraft((current) => ({ ...current, bottleVolumeMl }));
+    setDraft((current) => ({
+      ...current,
+      bottleVolumeMl: digits === "" ? 0 : Number(digits)
+    }));
   }
 
   function setWorkdayStartMode(mode: Settings["workdayStartMode"]) {
@@ -239,10 +236,14 @@ export function SettingsPanel({
     setDraft((current) => ({ ...current, [key]: minutes }));
   }
 
-  function setDailyLimit(value: number) {
+  function changeDailyLimit(value: string) {
+    const digits = value.replace(/\D/g, "").slice(0, 5);
+    setDailyLimitInput(digits);
+    clearError("workday");
+    const parsed = digits === "" ? null : Number(digits);
     setDraft((current) => ({
       ...current,
-      dailyWaterLimitMl: value === 0 ? null : value
+      dailyWaterLimitMl: parsed === null || parsed === 0 ? null : parsed
     }));
   }
 
@@ -415,13 +416,22 @@ export function SettingsPanel({
                         <BottleIcon size={15} />
                         {t("settings.bottle")}
                       </label>
-                      <SelectMenu
-                        ariaLabel={t("settings.bottleAria")}
-                        value={draft.bottleVolumeMl}
-                        options={bottleOptions}
-                        disabled={disabled}
-                        onChange={setBottleVolume}
-                      />
+                      <div className="number-field volume-field">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={4}
+                          value={bottleInput}
+                          disabled={disabled}
+                          aria-label={t("settings.bottleAria")}
+                          aria-invalid={errors.bottleVolumeMl !== null}
+                          onChange={(event) =>
+                            changeBottleVolume(event.currentTarget.value)
+                          }
+                        />
+                        <span>{millilitres}</span>
+                      </div>
                     </div>
                     <p className="bottle-hint">
                       {t("settings.portion", {
@@ -478,13 +488,23 @@ export function SettingsPanel({
 
                     <div className="workday-row">
                       <label>{t("settings.dailyLimit")}</label>
-                      <SelectMenu
-                        ariaLabel={t("settings.limitAria")}
-                        value={draft.dailyWaterLimitMl ?? 0}
-                        options={dailyLimitOptions}
-                        disabled={disabled}
-                        onChange={setDailyLimit}
-                      />
+                      <div className="number-field volume-field">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={5}
+                          value={dailyLimitInput}
+                          placeholder={t("settings.noLimit")}
+                          disabled={disabled}
+                          aria-label={t("settings.limitAria")}
+                          aria-invalid={errors.workday !== null}
+                          onChange={(event) =>
+                            changeDailyLimit(event.currentTarget.value)
+                          }
+                        />
+                        <span>{millilitres}</span>
+                      </div>
                     </div>
 
                     <p className="bottle-explanation">

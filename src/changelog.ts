@@ -8,6 +8,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.4.1",
+    date: "01.01.2027",
+    changes: {
+      ru: [
+        "Графики статистики анимируются при открытии и при переключении диапазона 7/30 дней: столбцы вырастают, линия тренда рисуется, кольцо цели заполняется, почасовые столбцы и полосы активности появляются с задержкой.",
+        "Размер бутылки и дневной лимит воды теперь можно вводить вручную в миллилитрах, без выбора только из готовых вариантов."
+      ],
+      en: [
+        "Statistics charts animate on open and when switching the 7/30 day range: bars grow, the trend line draws in, the goal ring fills, and hourly bars and activity bars appear with a stagger.",
+        "Bottle volume and daily water limit can now be typed manually in millilitres instead of picking only from presets."
+      ]
+    }
+  },
+  {
     version: "0.4.0",
     date: "01.01.2027",
     changes: {

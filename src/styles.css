@@ -3436,3 +3436,142 @@ html[data-mobile="true"] .dialog-panel {
     display: none;
   }
 }
+
+/* Statistics chart animations */
+.stats-ring-value {
+  transition:
+    stroke-dasharray 850ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 180ms ease;
+}
+
+.stats-hero,
+.stats-summary,
+.stats-section,
+.stats-license {
+  animation: stats-rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.stats-summary {
+  animation-delay: 60ms;
+}
+
+.stats-section:nth-of-type(1) {
+  animation-delay: 90ms;
+}
+
+.stats-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: stats-bar-grow 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.stats-trend-area {
+  animation: stats-fade-in 720ms ease both;
+}
+
+.stats-trend-line.is-done {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: stats-line-draw 900ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.stats-trend-line.is-fired {
+  animation: stats-fade-in 760ms ease 180ms both;
+}
+
+.stats-trend-point {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stats-point-pop 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.stats-activity-fill {
+  transform-origin: left center;
+  animation: stats-horizontal-grow 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.stats-hour > span {
+  transform-origin: center bottom;
+  animation: stats-hour-grow 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes stats-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stats-bar-grow {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes stats-line-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes stats-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes stats-point-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes stats-horizontal-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes stats-hour-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.volume-field input {
+  width: 92px;
+  text-align: right;
+}
+
+.volume-field span {
+  min-width: 18px;
+  color: var(--muted);
+}
+
+.volume-field input::placeholder {
+  color: var(--faint);
+  font-size: 10px;
+}

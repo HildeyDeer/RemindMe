@@ -1,18 +1,18 @@
 {
-  "version": "0.4.0",
-  "title": "RemindMe 0.4.0",
+  "version": "0.4.1",
+  "title": "RemindMe 0.4.1",
   "publishedAt": "2027-01-01T00:00:00Z",
-  "releaseUrl": "https://github.com/HildeyDeer/RemindMe/releases/tag/v0.4.0",
-  "notes": "RemindMe 0.4.0\n\nEnglish\n- The app now downloads and installs updates itself: silent installer on Windows, AppImage replacement on Linux, system APK installer on Android.\n- Updates are verified with SHA-256 before installing.\n- The header keeps the RemindMe name visible while there is room.\n- Update dialog shows download and installation progress.\n\nРусский\n- Приложение теперь само скачивает и устанавливает обновления: тихий установщик в Windows, замена AppImage в Linux, системный установщик APK в Android.\n- Перед установкой проверяется SHA-256.\n- В заголовке название RemindMe остаётся видимым, пока есть место.\n- Диалог обновления показывает загрузку и установку.",
+  "releaseUrl": "https://github.com/HildeyDeer/RemindMe/releases/tag/v0.4.1",
+  "notes": "RemindMe 0.4.1\n\nEnglish\n- Statistics charts animate on open and when switching the 7/30 day range.\n- Bottle volume and daily water limit can now be typed manually in millilitres.\n\nРусский\n- Графики статистики анимируются при открытии и при переключении диапазона 7/30 дней.\n- Размер бутылки и дневной лимит воды теперь можно вводить вручную в миллилитрах.",
   "downloads": {
-    "windows": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.4.0/RemindMe_0.4.0_x64-setup.exe",
-    "linux": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.4.0/RemindMe_0.4.0_amd64.AppImage",
-    "android": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.4.0/RemindMe_0.4.0_arm64.apk",
+    "windows": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.4.1/RemindMe_0.4.1_x64-setup.exe",
+    "linux": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.4.1/RemindMe_0.4.1_amd64.AppImage",
+    "android": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.4.1/RemindMe_0.4.1_arm64.apk",
     "macos": ""
   },
   "sha256": {
-    "windows": "f69f2cad0725b5808af3532d1f6cb4a1c5661e649729c2f327b1c5935d9b698f",
-    "linux": "14bb76f4df6f82532116e1188f3ef50024d51d0ac2e750bd78b927363201e427",
-    "android": "d7299a298e5fe7261ea16997e1e144a0d1500e95dc70439c9e072851ed025987"
+    "windows": "227dfd2f734d85d41e43770a9cc2e28b90f31ccce7557bf6214f3be2ab93b106",
+    "linux": "",
+    "android": "25659ca90aca90b4850e5234174429dad0e5286f2208827c51875828b9dbbbd5"
   }
 }

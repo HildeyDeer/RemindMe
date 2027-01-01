@@ -388,7 +388,7 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
-          <StatsHero stats={stats} copy={copy} />
+          <StatsHero key={`hero-${stats.days}`} stats={stats} copy={copy} />
 
           <div className="stats-summary">
             <SummaryCard
@@ -422,7 +422,12 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
               <h4>{copy.waterChart}</h4>
               <span>{formatLiters(stats.totalWaterMl, copy)}</span>
             </header>
-            <WaterBars entries={stats.entries} goal={stats.todayGoalMl} copy={copy} />
+            <WaterBars
+              key={`water-${stats.days}`}
+              entries={stats.entries}
+              goal={stats.todayGoalMl}
+              copy={copy}
+            />
           </section>
 
           <section className="stats-section">
@@ -430,7 +435,11 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
               <h4>{copy.trend}</h4>
               <span>{stats.totalStretch + stats.totalEyes} {copy.doneSeries.toLowerCase()}</span>
             </header>
-            <ActivityTrend entries={stats.entries} copy={copy} />
+            <ActivityTrend
+              key={`trend-${stats.days}`}
+              entries={stats.entries}
+              copy={copy}
+            />
           </section>
 
           <section className="stats-section">
@@ -439,6 +448,7 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
               <span>{stats.totalFired} {copy.firedShort}</span>
             </header>
             <ActivityBars
+              key={`activity-${stats.days}`}
               stretch={stats.totalStretch}
               eyes={stats.totalEyes}
               fired={stats.totalFired}
@@ -451,7 +461,7 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
               <h4>{copy.hourly}</h4>
               <span>{stats.todayPortions} {copy.portions}</span>
             </header>
-            <HourlyBars values={stats.hourly} />
+            <HourlyBars key={`hourly-${stats.days}`} values={stats.hourly} />
           </section>
 
           {notice && <p className="stats-notice">{notice}</p>}
@@ -507,6 +517,14 @@ function StatsHero({
 }
 
 function GoalRing({ percent }: { percent: number }) {
+  const [shown, setShown] = useState(0);
+
+  useEffect(() => {
+    setShown(0);
+    const frame = window.requestAnimationFrame(() => setShown(percent));
+    return () => window.cancelAnimationFrame(frame);
+  }, [percent]);
+
   return (
     <svg className="stats-ring" viewBox="0 0 96 96" role="img" aria-label={`${percent}%`}>
       <circle cx="48" cy="48" r="38" className="stats-ring-track" />
@@ -516,8 +534,9 @@ function GoalRing({ percent }: { percent: number }) {
         r="38"
         className="stats-ring-value"
         pathLength={100}
-        strokeDasharray={`${percent} ${100 - percent}`}
+        strokeDasharray={`${shown} ${100 - shown}`}
         transform="rotate(-90 48 48)"
+        style={{ opacity: shown > 0 ? 1 : 0 }}
       />
       <text x="48" y="54" textAnchor="middle" className="stats-ring-text">
         {percent}%
@@ -635,12 +654,14 @@ function WaterBars({
         return (
           <g key={entry.date}>
             <rect
+              className="stats-bar"
               x={x}
               y={height - bottom - barHeight}
               width={barWidth}
               height={barHeight}
               rx={Math.min(5, barWidth / 2)}
               fill={reached ? "url(#water-bar-goal)" : "url(#water-bar-gradient)"}
+              style={{ animationDelay: `${index * 32}ms` }}
             />
             <text
               x={x + barWidth / 2}
@@ -708,7 +729,9 @@ function ActivityTrend({
             />
           );
         })}
-        {count > 1 && <polygon points={area} fill="url(#trend-area)" />}
+        {count > 1 && (
+          <polygon points={area} fill="url(#trend-area)" className="stats-trend-area" />
+        )}
         {count > 1 && (
           <polyline
             points={donePoints}
@@ -717,6 +740,8 @@ function ActivityTrend({
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
+            pathLength={1}
+            className="stats-trend-line is-done"
           />
         )}
         {count > 1 && (
@@ -728,6 +753,7 @@ function ActivityTrend({
             strokeDasharray="3 4"
             strokeLinecap="round"
             strokeLinejoin="round"
+            className="stats-trend-line is-fired"
           />
         )}
         {entries.map((entry, index) => (
@@ -738,6 +764,8 @@ function ActivityTrend({
                 cy={yAt(entry.stretch + entry.eyes)}
                 r="2.4"
                 fill="var(--accent)"
+                className="stats-trend-point"
+                style={{ animationDelay: `${180 + index * 25}ms` }}
               />
             )}
             {index % (count > 14 ? 5 : 1) === 0 && (
@@ -783,13 +811,16 @@ function ActivityBars({
         { label: copy.stretch, value: stretch, className: "stretch" },
         { label: copy.eyes, value: eyes, className: "eyes" },
         { label: copy.fired, value: fired, className: "water" }
-      ].map((item) => (
+      ].map((item, index) => (
         <div className="stats-activity-row" key={item.label}>
           <span>{item.label}</span>
           <div className="stats-activity-track">
             <i
               className={`stats-activity-fill is-${item.className}`}
-              style={{ width: `${Math.max(3, (item.value / max) * 100)}%` }}
+              style={{
+                width: `${Math.max(3, (item.value / max) * 100)}%`,
+                animationDelay: `${index * 70}ms`
+              }}
             />
           </div>
           <strong>{item.value}</strong>
@@ -806,7 +837,12 @@ function HourlyBars({ values }: { values: number[] }) {
     <div className="stats-hourly">
       {values.map((value, hour) => (
         <div className={`stats-hour ${hour === now ? "is-now" : ""}`} key={hour}>
-          <span style={{ height: `${Math.max(2, (value / max) * 100)}%` }} />
+          <span
+            style={{
+              height: `${Math.max(2, (value / max) * 100)}%`,
+              animationDelay: `${hour * 18}ms`
+            }}
+          />
           {hour % 6 === 0 && <small>{hour}</small>}
         </div>
       ))}
