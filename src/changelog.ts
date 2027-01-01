@@ -8,6 +8,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.3.9",
+    date: "01.01.2027",
+    changes: {
+      ru: [
+        "Обучение: карточки больше не обрезаются справа, второй слайд без бейджа «Без лимита», статусы выровнены по центру, практика без лишнего бейджа и с одинаковыми квадратами, пятый слайд повторяет кнопки шапки, шестой показывает мини-графики статистики.",
+        "Статистика переработана: кольцо цели, график воды с линией цели и среднего, тренд активности, распределение по часам и карточка лучшего дня.",
+        "Добавлены экспорт и импорт статистики в JSON с адаптацией под мобильные.",
+        "Улучшена мобильная адаптация диалога статистики."
+      ],
+      en: [
+        "Tutorial: cards no longer clip on the right, slide 2 drops the No limit badge, statuses are vertically centered, practice has no extra badge and uses matching squares, slide 5 mirrors the header buttons, slide 6 shows mini statistics charts.",
+        "Statistics redesigned: goal ring, water chart with goal and average lines, activity trend, hourly distribution and best-day card.",
+        "Added statistics export and import as JSON with mobile support.",
+        "Improved mobile adaptation of the statistics dialog."
+      ]
+    }
+  },
+  {
     version: "0.3.8",
     date: "08.12.2026",
     changes: {

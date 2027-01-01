@@ -85,6 +85,21 @@ impl StatsDto {
 }
 
 impl HistoryStore {
+    pub fn from_json(json: &str) -> Result<Self, String> {
+        let mut store: Self = serde_json::from_str(json)
+            .map_err(|error| format!("Invalid statistics file: {error}"))?;
+        if store.version != 0 && store.version != 1 {
+            return Err("Unsupported statistics file version".to_string());
+        }
+        store.version = 1;
+        Ok(store)
+    }
+
+    pub fn to_json(&self) -> Result<String, String> {
+        serde_json::to_string_pretty(self)
+            .map_err(|error| format!("Could not serialize statistics: {error}"))
+    }
+
     pub fn load(app: &AppHandle) -> Self {
         let Some(path) = history_path(app) else {
             return Self::default();
@@ -266,4 +281,36 @@ fn hour_of(ms: i64) -> usize {
         .map(|time| time.hour() as usize)
         .unwrap_or_else(|| Local::now().hour() as usize)
         .min(23)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn export_import_roundtrip() {
+        let mut store = HistoryStore::default();
+        store.days.insert(
+            Local::now().format("%Y-%m-%d").to_string(),
+            DayStats {
+                water_ml: 1_500,
+                portions: 6,
+                stretch_done: 2,
+                eyes_done: 4,
+                reminders_fired: 9,
+                water_by_hour: [0; 24],
+            },
+        );
+        let json = store.to_json().expect("export");
+        let parsed = HistoryStore::from_json(&json).expect("import");
+        let stats = parsed.stats(7, 2_000);
+        assert_eq!(stats.total_water_ml, 1_500);
+        assert_eq!(stats.total_stretch, 2);
+        assert_eq!(stats.total_eyes, 4);
+    }
+
+    #[test]
+    fn invalid_import_is_rejected() {
+        assert!(HistoryStore::from_json("not json").is_err());
+    }
 }

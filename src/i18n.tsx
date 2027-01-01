@@ -171,6 +171,9 @@ const ru = {
   "tutorial.page6.title": "Статистика и Pro",
   "tutorial.page6.text":
     "Кнопка статистики в шапке открывает графики воды, серии дней и активности. Подробные графики открываются ключом Pro; ключ проверяется офлайн и хранится на устройстве.",
+  "tutorial.stats.streak": "Серия",
+  "tutorial.stats.goal": "Цель",
+  "tutorial.stats.activity": "Практики",
 
   "changelog.kicker": "Версия {version}",
   "changelog.check": "Проверить обновления",
@@ -355,6 +358,9 @@ const en: Record<TranslationKey, string> = {
   "tutorial.page6.title": "Statistics and Pro",
   "tutorial.page6.text":
     "The statistics button in the header opens water, streak and activity charts. Detailed charts are unlocked with a Pro key; the key is verified offline and stored on the device.",
+  "tutorial.stats.streak": "Streak",
+  "tutorial.stats.goal": "Goal",
+  "tutorial.stats.activity": "Practices",
 
   "changelog.kicker": "Version {version}",
   "changelog.check": "Check for updates",

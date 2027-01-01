@@ -127,3 +127,19 @@ export function openAndroidSettings(
 ): Promise<void> {
   return invoke("open_android_settings", { target });
 }
+
+export function exportStatsJson(): Promise<string> {
+  return invoke<string>("export_stats_json");
+}
+
+export function exportStatsFile(path: string): Promise<void> {
+  return invoke<void>("export_stats_file", { path });
+}
+
+export function importStatsJson(json: string): Promise<void> {
+  return invoke<void>("import_stats_json", { json });
+}
+
+export function importStatsFile(path: string): Promise<void> {
+  return invoke<void>("import_stats_file", { path });
+}

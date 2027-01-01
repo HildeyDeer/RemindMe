@@ -12,7 +12,8 @@ import {
   ClockIcon,
   CloseIcon,
   EyeIcon,
-  InfoIcon,
+  MinimizeIcon,
+  PauseIcon,
   SettingsIcon,
   StatsIcon,
   StretchIcon,
@@ -283,7 +284,7 @@ export function Tutorial({ onClose, onDisable }: TutorialProps) {
 }
 
 function TutorialVisual({ visual }: { visual: TutorialVisual }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
 
   if (visual === "overview") {
     return (
@@ -319,7 +320,6 @@ function TutorialVisual({ visual }: { visual: TutorialVisual }) {
             {t("settings.end")} <strong>18:00</strong>
           </span>
         </div>
-        <span className="tutorial-pill">{t("settings.noLimit")}</span>
       </div>
     );
   }
@@ -346,51 +346,79 @@ function TutorialVisual({ visual }: { visual: TutorialVisual }) {
         <span className="tutorial-practice-ring" aria-hidden="true">
           <WaterIcon size={21} />
         </span>
-        <span className="tutorial-practice-check">
-          <CheckIcon size={15} />
+        <span className="tutorial-practice-check" aria-hidden="true">
+          <CheckIcon size={21} />
         </span>
-        <span className="tutorial-pill">{t("status.practice")}</span>
       </div>
     );
   }
 
   if (visual === "settings") {
     return (
-      <div className="tutorial-visual tutorial-settings">
-        <span className="tutorial-setting-chip">
-          <SettingsIcon size={16} />
-          {t("settings.theme")}
-        </span>
-        <span className="tutorial-setting-chip tutorial-language-chip">
-          RU <span aria-hidden="true">/</span> EN
-        </span>
-        <span className="tutorial-setting-chip">
-          <InfoIcon size={16} />
-          {t("app.checkUpdates")}
-        </span>
-        <span className="tutorial-setting-chip">
-          <ClockIcon size={16} />
-          {t("settings.tutorial")}
-        </span>
+      <div className="tutorial-visual tutorial-header-mock">
+        <div className="tutorial-header-brand">
+          <span className="tutorial-header-brand-mark" aria-hidden="true">
+            <ClockIcon size={14} />
+          </span>
+          RemindMe
+        </div>
+        <div className="tutorial-header-actions">
+          <span className="tutorial-header-btn">
+            <StatsIcon size={14} />
+          </span>
+          <span className="tutorial-header-btn">
+            <PauseIcon size={14} />
+          </span>
+          <span className="tutorial-header-lang">
+            <b>RU</b>
+            <em>EN</em>
+          </span>
+          <span className="tutorial-header-btn">
+            <SettingsIcon size={14} />
+          </span>
+          <span className="tutorial-header-btn">
+            <MinimizeIcon size={12} />
+          </span>
+          <span className="tutorial-header-btn">
+            <CloseIcon size={12} />
+          </span>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="tutorial-visual tutorial-stats">
+      <div className="tutorial-stats-head">
+        <span className="tutorial-setting-chip">
+          <StatsIcon size={15} />
+          {t("app.stats")}
+        </span>
+        <strong>{language === "ru" ? "1.8 / 2.0 л" : "1.8 / 2.0 L"}</strong>
+      </div>
       <div className="tutorial-stats-bars" aria-hidden="true">
-        <span style={{ height: "35%" }} />
+        <span style={{ height: "38%" }} />
         <span style={{ height: "62%" }} />
         <span style={{ height: "48%" }} />
         <span style={{ height: "82%" }} />
         <span style={{ height: "70%" }} />
-        <span style={{ height: "95%" }} />
+        <span className="is-goal" style={{ height: "95%" }} />
         <span style={{ height: "58%" }} />
       </div>
-      <span className="tutorial-setting-chip">
-        <StatsIcon size={16} />
-        {t("app.stats")} · Pro
-      </span>
+      <div className="tutorial-stats-row">
+        <span>
+          <strong>12</strong>
+          {t("tutorial.stats.streak")}
+        </span>
+        <span>
+          <strong>87%</strong>
+          {t("tutorial.stats.goal")}
+        </span>
+        <span>
+          <strong>34</strong>
+          {t("tutorial.stats.activity")}
+        </span>
+      </div>
     </div>
   );
 }

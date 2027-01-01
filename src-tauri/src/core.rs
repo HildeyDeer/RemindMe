@@ -96,6 +96,22 @@ impl AppCore {
             .stats(days, snapshot.water_plan.target_ml)
     }
 
+    pub fn export_history(&self) -> Result<String, String> {
+        self.history.lock().to_json()
+    }
+
+    pub fn import_history(&self, json: &str) -> Result<(), String> {
+        let store = HistoryStore::from_json(json)?;
+        let mut last = self.last_history_snapshot.lock();
+        let mut history = self.history.lock();
+        *history = store;
+        history
+            .save(&self.app)
+            .map_err(|error| format!("Could not save statistics: {error}"))?;
+        *last = None;
+        Ok(())
+    }
+
     pub fn settings(&self) -> SettingsDto {
         self.inner.lock().settings().clone()
     }

@@ -1,12 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
 import {
   activateLicense,
   deactivateLicense,
+  exportStatsFile,
+  exportStatsJson,
   getLicenseStatus,
-  getStats
+  getStats,
+  importStatsFile,
+  importStatsJson
 } from "../api";
 import { useI18n } from "../i18n";
+import { IS_MOBILE } from "../platform";
 import type { LicenseStatus, Stats, StatsDay } from "../types";
 import { DialogFrame } from "./DialogFrame";
 import { StatsIcon } from "./Icons";
@@ -42,11 +48,24 @@ const COPY = {
     fired: "Напоминания",
     waterChart: "Вода по дням",
     hourly: "Вода по часам",
+    trend: "Активность по дням",
+    doneSeries: "Практики",
+    firedSeries: "Сигналы",
+    bestDay: "Лучший день",
+    goalLine: "цель",
     noData: "Пока нет данных. Выполните первое напоминание.",
     liters: "л",
     ml: "мл",
     portions: "порций",
-    firedShort: "сигналов"
+    firedShort: "сигналов",
+    daysShort: "дн.",
+    export: "Экспорт",
+    import: "Импорт",
+    exported: "Файл статистики сохранён.",
+    exportedClipboard: "JSON статистики скопирован в буфер обмена.",
+    imported: "Статистика импортирована.",
+    exportFailed: "Не удалось экспортировать статистику.",
+    importFailed: "Не удалось импортировать статистику."
   },
   en: {
     title: "Statistics",
@@ -78,11 +97,24 @@ const COPY = {
     fired: "Reminders",
     waterChart: "Water by day",
     hourly: "Water by hour",
+    trend: "Activity by day",
+    doneSeries: "Practices",
+    firedSeries: "Signals",
+    bestDay: "Best day",
+    goalLine: "goal",
     noData: "No data yet. Complete your first reminder.",
     liters: "L",
     ml: "ml",
     portions: "portions",
-    firedShort: "signals"
+    firedShort: "signals",
+    daysShort: "days",
+    export: "Export",
+    import: "Import",
+    exported: "Statistics file saved.",
+    exportedClipboard: "Statistics JSON copied to the clipboard.",
+    imported: "Statistics imported.",
+    exportFailed: "Could not export statistics.",
+    importFailed: "Could not import statistics."
   }
 } as const;
 
@@ -95,7 +127,9 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,6 +210,82 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
+  async function reloadStats() {
+    setStats(await getStats(days));
+  }
+
+  async function handleExport() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (IS_MOBILE) {
+        const json = await exportStatsJson();
+        const copied = await copyText(json);
+        setNotice(copied ? copy.exportedClipboard : copy.exportFailed);
+      } else {
+        const path = await saveDialog({
+          defaultPath: "remindme-stats.json",
+          filters: [{ name: "JSON", extensions: ["json"] }]
+        });
+        if (!path) {
+          return;
+        }
+        await exportStatsFile(path);
+        setNotice(copy.exported);
+      }
+    } catch {
+      setNotice(copy.exportFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleImport() {
+    setNotice(null);
+    if (IS_MOBILE) {
+      fileInputRef.current?.click();
+      return;
+    }
+    setBusy(true);
+    try {
+      const path = await openDialog({
+        multiple: false,
+        filters: [{ name: "JSON", extensions: ["json"] }]
+      });
+      if (!path || Array.isArray(path)) {
+        return;
+      }
+      await importStatsFile(path);
+      await reloadStats();
+      setNotice(copy.imported);
+    } catch {
+      setNotice(copy.importFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleFilePicked(file: File | undefined) {
+    if (!file) {
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const json = await file.text();
+      await importStatsJson(json);
+      await reloadStats();
+      setNotice(copy.imported);
+    } catch {
+      setNotice(copy.importFailed);
+    } finally {
+      setBusy(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  }
+
   return (
     <DialogFrame
       title={copy.title}
@@ -251,26 +361,59 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
                 {copy.days30}
               </button>
             </div>
+            <div className="stats-actions">
+              <button
+                type="button"
+                className="stats-action-button"
+                disabled={busy}
+                onClick={() => void handleExport()}
+              >
+                {copy.export}
+              </button>
+              <button
+                type="button"
+                className="stats-action-button"
+                disabled={busy}
+                onClick={() => void handleImport()}
+              >
+                {copy.import}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={(event) => void handleFilePicked(event.currentTarget.files?.[0])}
+              />
+            </div>
           </div>
 
+          <StatsHero stats={stats} copy={copy} />
+
           <div className="stats-summary">
-            <SummaryCard
-              label={copy.today}
-              value={`${formatMl(stats.todayWaterMl, copy)}`}
-              detail={`${copy.goal} ${formatMl(stats.todayGoalMl, copy)}`}
-              accent="water"
-            />
-            <SummaryCard
-              label={copy.streak}
-              value={`${stats.streak}`}
-              detail={copy.goalDays}
-              accent="accent"
-            />
             <SummaryCard
               label={copy.average}
               value={formatMl(stats.averageWaterMl, copy)}
               detail={`${stats.goalDays}/${stats.days} ${copy.goalDays.toLowerCase()}`}
+              accent="accent"
+            />
+            <SummaryCard
+              label={copy.activities}
+              value={`${stats.totalStretch + stats.totalEyes}`}
+              detail={`${copy.stretch} ${stats.totalStretch} · ${copy.eyes} ${stats.totalEyes}`}
               accent="stretch"
+            />
+            <SummaryCard
+              label={copy.fired}
+              value={`${stats.totalFired}`}
+              detail={`${stats.days} ${copy.daysShort}`}
+              accent="water"
+            />
+            <SummaryCard
+              label={copy.bestDay}
+              value={formatMl(bestDayWater(stats.entries), copy)}
+              detail={bestDayDate(stats.entries)}
+              accent="accent"
             />
           </div>
 
@@ -279,7 +422,15 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
               <h4>{copy.waterChart}</h4>
               <span>{formatLiters(stats.totalWaterMl, copy)}</span>
             </header>
-            <WaterBars entries={stats.entries} goal={stats.todayGoalMl} />
+            <WaterBars entries={stats.entries} goal={stats.todayGoalMl} copy={copy} />
+          </section>
+
+          <section className="stats-section">
+            <header>
+              <h4>{copy.trend}</h4>
+              <span>{stats.totalStretch + stats.totalEyes} {copy.doneSeries.toLowerCase()}</span>
+            </header>
+            <ActivityTrend entries={stats.entries} copy={copy} />
           </section>
 
           <section className="stats-section">
@@ -302,6 +453,8 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
             </header>
             <HourlyBars values={stats.hourly} />
           </section>
+
+          {notice && <p className="stats-notice">{notice}</p>}
 
           <div className="stats-license">
             <div>
@@ -326,6 +479,53 @@ export function StatsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+function StatsHero({
+  stats,
+  copy
+}: {
+  stats: Stats;
+  copy: (typeof COPY)["ru"] | (typeof COPY)["en"];
+}) {
+  const percent =
+    stats.todayGoalMl > 0
+      ? Math.min(100, Math.round((stats.todayWaterMl / stats.todayGoalMl) * 100))
+      : 0;
+  return (
+    <section className="stats-hero">
+      <GoalRing percent={percent} />
+      <div className="stats-hero-text">
+        <span>{copy.today}</span>
+        <strong>
+          {formatMl(stats.todayWaterMl, copy)} / {formatMl(stats.todayGoalMl, copy)}
+        </strong>
+        <small>
+          {copy.streak}: {stats.streak} · {stats.todayPortions} {copy.portions}
+        </small>
+      </div>
+    </section>
+  );
+}
+
+function GoalRing({ percent }: { percent: number }) {
+  return (
+    <svg className="stats-ring" viewBox="0 0 96 96" role="img" aria-label={`${percent}%`}>
+      <circle cx="48" cy="48" r="38" className="stats-ring-track" />
+      <circle
+        cx="48"
+        cy="48"
+        r="38"
+        className="stats-ring-value"
+        pathLength={100}
+        strokeDasharray={`${percent} ${100 - percent}`}
+        transform="rotate(-90 48 48)"
+      />
+      <text x="48" y="54" textAnchor="middle" className="stats-ring-text">
+        {percent}%
+      </text>
+    </svg>
+  );
+}
+
 function SummaryCard({
   label,
   value,
@@ -346,22 +546,58 @@ function SummaryCard({
   );
 }
 
-function WaterBars({ entries, goal }: { entries: StatsDay[]; goal: number }) {
+function WaterBars({
+  entries,
+  goal,
+  copy
+}: {
+  entries: StatsDay[];
+  goal: number;
+  copy: { goalLine: string };
+}) {
   const max = Math.max(goal, ...entries.map((entry) => entry.waterMl), 1);
   const width = 320;
-  const height = 150;
-  const gap = 5;
-  const barWidth = Math.max(4, (width - gap * (entries.length - 1)) / entries.length);
-  const goalY = height - 24 - (goal / max) * (height - 36);
+  const height = 160;
+  const top = 12;
+  const bottom = 26;
+  const plotHeight = height - top - bottom;
+  const gap = 4;
+  const barWidth = Math.max(3, (width - gap * (entries.length - 1)) / entries.length);
+  const goalY = height - bottom - (goal / max) * plotHeight;
+  const average =
+    entries.length > 0
+      ? entries.reduce((sum, entry) => sum + entry.waterMl, 0) / entries.length
+      : 0;
+  const averageY = height - bottom - (average / max) * plotHeight;
+  const grid = [0, 0.25, 0.5, 0.75, 1];
 
   return (
     <svg className="stats-chart" viewBox={`0 0 ${width} ${height}`} role="img">
       <defs>
         <linearGradient id="water-bar-gradient" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="var(--water)" />
-          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.4" />
+        </linearGradient>
+        <linearGradient id="water-bar-goal" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--accent-strong)" />
+          <stop offset="100%" stopColor="var(--water)" stopOpacity="0.75" />
         </linearGradient>
       </defs>
+      {grid.map((part) => {
+        const y = top + plotHeight * part;
+        return (
+          <line
+            key={part}
+            x1="0"
+            x2={width}
+            y1={y}
+            y2={y}
+            stroke="var(--border)"
+            strokeOpacity="0.55"
+            strokeWidth="0.7"
+          />
+        );
+      })}
       {goal > 0 && (
         <line
           x1="0"
@@ -369,32 +605,48 @@ function WaterBars({ entries, goal }: { entries: StatsDay[]; goal: number }) {
           y1={goalY}
           y2={goalY}
           stroke="var(--accent)"
-          strokeDasharray="4 5"
-          strokeOpacity="0.45"
+          strokeDasharray="4 4"
+          strokeOpacity="0.7"
+        />
+      )}
+      {goal > 0 && (
+        <text x={width - 2} y={Math.max(9, goalY - 3)} textAnchor="end" className="stats-chart-label">
+          {copy.goalLine}
+        </text>
+      )}
+      {average > 0 && (
+        <line
+          x1="0"
+          x2={width}
+          y1={averageY}
+          y2={averageY}
+          stroke="var(--water)"
+          strokeDasharray="2 4"
+          strokeOpacity="0.55"
         />
       )}
       {entries.map((entry, index) => {
         const barHeight = Math.max(
           entry.waterMl > 0 ? 3 : 0,
-          (entry.waterMl / max) * (height - 40)
+          (entry.waterMl / max) * plotHeight
         );
         const x = index * (barWidth + gap);
+        const reached = goal > 0 && entry.waterMl >= goal;
         return (
           <g key={entry.date}>
             <rect
               x={x}
-              y={height - 24 - barHeight}
+              y={height - bottom - barHeight}
               width={barWidth}
               height={barHeight}
               rx={Math.min(5, barWidth / 2)}
-              fill="url(#water-bar-gradient)"
+              fill={reached ? "url(#water-bar-goal)" : "url(#water-bar-gradient)"}
             />
             <text
               x={x + barWidth / 2}
               y={height - 7}
               textAnchor="middle"
-              fill="var(--faint)"
-              fontSize="8"
+              className="stats-chart-label"
             >
               {entry.date.slice(8)}
             </text>
@@ -402,6 +654,114 @@ function WaterBars({ entries, goal }: { entries: StatsDay[]; goal: number }) {
         );
       })}
     </svg>
+  );
+}
+
+function ActivityTrend({
+  entries,
+  copy
+}: {
+  entries: StatsDay[];
+  copy: { doneSeries: string; firedSeries: string };
+}) {
+  const width = 320;
+  const height = 140;
+  const top = 12;
+  const bottom = 16;
+  const plotHeight = height - top - bottom;
+  const max = Math.max(
+    1,
+    ...entries.map((entry) => Math.max(entry.stretch + entry.eyes, entry.fired))
+  );
+  const count = entries.length;
+  const xAt = (index: number) => (count > 1 ? (index / (count - 1)) * width : width / 2);
+  const yAt = (value: number) => height - bottom - (value / max) * plotHeight;
+  const donePoints = entries
+    .map((entry, index) => `${xAt(index).toFixed(1)},${yAt(entry.stretch + entry.eyes).toFixed(1)}`)
+    .join(" ");
+  const firedPoints = entries
+    .map((entry, index) => `${xAt(index).toFixed(1)},${yAt(entry.fired).toFixed(1)}`)
+    .join(" ");
+  const area = `${xAt(0).toFixed(1)},${(height - bottom).toFixed(1)} ${donePoints} ${xAt(count - 1).toFixed(1)},${(height - bottom).toFixed(1)}`;
+
+  return (
+    <div className="stats-trend">
+      <svg className="stats-chart" viewBox={`0 0 ${width} ${height}`} role="img">
+        <defs>
+          <linearGradient id="trend-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0, 0.5, 1].map((part) => {
+          const y = top + plotHeight * part;
+          return (
+            <line
+              key={part}
+              x1="0"
+              x2={width}
+              y1={y}
+              y2={y}
+              stroke="var(--border)"
+              strokeOpacity="0.55"
+              strokeWidth="0.7"
+            />
+          );
+        })}
+        {count > 1 && <polygon points={area} fill="url(#trend-area)" />}
+        {count > 1 && (
+          <polyline
+            points={donePoints}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+        {count > 1 && (
+          <polyline
+            points={firedPoints}
+            fill="none"
+            stroke="var(--water)"
+            strokeWidth="1.6"
+            strokeDasharray="3 4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+        {entries.map((entry, index) => (
+          <g key={entry.date}>
+            {count <= 14 && (
+              <circle
+                cx={xAt(index)}
+                cy={yAt(entry.stretch + entry.eyes)}
+                r="2.4"
+                fill="var(--accent)"
+              />
+            )}
+            {index % (count > 14 ? 5 : 1) === 0 && (
+              <text
+                x={xAt(index)}
+                y={height - 2}
+                textAnchor="middle"
+                className="stats-chart-label"
+              >
+                {entry.date.slice(8)}
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
+      <div className="stats-legend">
+        <span>
+          <i className="is-done" /> {copy.doneSeries}
+        </span>
+        <span>
+          <i className="is-fired" /> {copy.firedSeries}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -414,7 +774,7 @@ function ActivityBars({
   stretch: number;
   eyes: number;
   fired: number;
-  copy: { stretch: string; eyes: string; fired: string }
+  copy: { stretch: string; eyes: string; fired: string };
 }) {
   const max = Math.max(stretch, eyes, fired, 1);
   return (
@@ -441,16 +801,29 @@ function ActivityBars({
 
 function HourlyBars({ values }: { values: number[] }) {
   const max = Math.max(...values, 1);
+  const now = new Date().getHours();
   return (
     <div className="stats-hourly">
       {values.map((value, hour) => (
-        <div className="stats-hour" key={hour}>
+        <div className={`stats-hour ${hour === now ? "is-now" : ""}`} key={hour}>
           <span style={{ height: `${Math.max(2, (value / max) * 100)}%` }} />
           {hour % 6 === 0 && <small>{hour}</small>}
         </div>
       ))}
     </div>
   );
+}
+
+function bestDayWater(entries: StatsDay[]): number {
+  return entries.reduce((best, entry) => Math.max(best, entry.waterMl), 0);
+}
+
+function bestDayDate(entries: StatsDay[]): string {
+  const best = entries.reduce<StatsDay | null>(
+    (current, entry) => (!current || entry.waterMl > current.waterMl ? entry : current),
+    null
+  );
+  return best && best.waterMl > 0 ? best.date.slice(5) : "—";
 }
 
 function formatMl(
@@ -468,4 +841,28 @@ function formatLiters(
   copy: { liters: string }
 ): string {
   return `${(value / 1000).toFixed(1)} ${copy.liters}`;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the textarea fallback.
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    document.body.removeChild(area);
+    return copied;
+  } catch {
+    return false;
+  }
 }

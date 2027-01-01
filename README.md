@@ -13,7 +13,7 @@ It lives in the system tray and helps you take short breaks during work:
 - stand up and stretch;
 - rest your eyes.
 
-The current version is **0.3.8**.
+The current version is **0.3.9**.
 Repository: <https://github.com/HildeyDeer/RemindMe>
 
 ### Features
@@ -309,14 +309,14 @@ or build from source.
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.8_amd64.AppImage
-./RemindMe_0.3.8_amd64.AppImage
+chmod +x RemindMe_0.3.9_amd64.AppImage
+./RemindMe_0.3.9_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.8_amd64.deb
+sudo apt install ./RemindMe_0.3.9_amd64.deb
 ```
 
 Android: copy the APK to the device, allow installation from unknown sources
@@ -397,7 +397,7 @@ current water plan.
 - по желанию напоминает об отдыхе глаз.
 
 Приложение живёт в системном трее и не зависит от активности окна. Текущая
-версия — **0.3.8**.  
+версия — **0.3.9**.  
 Репозиторий: <https://github.com/HildeyDeer/RemindMe>
 
 ### Возможности
@@ -703,14 +703,14 @@ Windows-`.exe` на Linux не запускается. Нужен AppImage, `.de
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.8_amd64.AppImage
-./RemindMe_0.3.8_amd64.AppImage
+chmod +x RemindMe_0.3.9_amd64.AppImage
+./RemindMe_0.3.9_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.8_amd64.deb
+sudo apt install ./RemindMe_0.3.9_amd64.deb
 ```
 
 Android: скопируйте APK на устройство, разрешите установку из неизвестных

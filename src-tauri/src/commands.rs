@@ -88,6 +88,56 @@ pub fn get_stats(
     core.stats(days)
 }
 
+#[tauri::command]
+pub fn export_stats_json(
+    app: tauri::AppHandle,
+    core: State<'_, Arc<AppCore>>,
+) -> Result<String, String> {
+    if !crate::license::status(&app).active {
+        return Err("Pro is required".to_string());
+    }
+    core.export_history()
+}
+
+#[tauri::command]
+pub fn export_stats_file(
+    app: tauri::AppHandle,
+    core: State<'_, Arc<AppCore>>,
+    path: String,
+) -> Result<(), String> {
+    if !crate::license::status(&app).active {
+        return Err("Pro is required".to_string());
+    }
+    let json = core.export_history()?;
+    std::fs::write(&path, json).map_err(|error| format!("Could not write the file: {error}"))
+}
+
+#[tauri::command]
+pub fn import_stats_json(
+    app: tauri::AppHandle,
+    core: State<'_, Arc<AppCore>>,
+    json: String,
+) -> Result<(), String> {
+    if !crate::license::status(&app).active {
+        return Err("Pro is required".to_string());
+    }
+    core.import_history(&json)
+}
+
+#[tauri::command]
+pub fn import_stats_file(
+    app: tauri::AppHandle,
+    core: State<'_, Arc<AppCore>>,
+    path: String,
+) -> Result<(), String> {
+    if !crate::license::status(&app).active {
+        return Err("Pro is required".to_string());
+    }
+    let json = std::fs::read_to_string(&path)
+        .map_err(|error| format!("Could not read the file: {error}"))?;
+    core.import_history(&json)
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AndroidPermissionStatus {

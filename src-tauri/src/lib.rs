@@ -27,6 +27,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_store::Builder::default().build());
     #[cfg(target_os = "android")]
     let builder = builder.plugin(android::plugin());
@@ -104,6 +105,10 @@ pub fn run() {
             commands::activate_license,
             commands::deactivate_license,
             commands::get_stats,
+            commands::export_stats_json,
+            commands::export_stats_file,
+            commands::import_stats_json,
+            commands::import_stats_file,
             commands::get_android_permissions,
             commands::open_android_settings,
             commands::update_settings,
