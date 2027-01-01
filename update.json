@@ -12,7 +12,7 @@
   },
   "sha256": {
     "windows": "227dfd2f734d85d41e43770a9cc2e28b90f31ccce7557bf6214f3be2ab93b106",
-    "linux": "",
+    "linux": "31f004636835c1aea64f55d4003d26706a5e264e4405e6615f844c47fe48ec83",
     "android": "25659ca90aca90b4850e5234174429dad0e5286f2208827c51875828b9dbbbd5"
   }
 }
