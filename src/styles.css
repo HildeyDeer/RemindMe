@@ -2439,13 +2439,13 @@ p {
   }
 }
 
-@media (max-width: 470px) {
+@media (max-width: 600px) {
   .pause-label {
     display: none;
   }
 
   .pause-all {
-    width: 30px;
+    width: 32px;
     padding: 0;
     justify-content: center;
   }
@@ -2466,10 +2466,6 @@ p {
 
   .topbar {
     padding: 0 14px;
-  }
-
-  .brand h1 {
-    display: none;
   }
 
   .top-actions {
@@ -3351,4 +3347,92 @@ html[data-mobile="true"] .dialog-panel {
 .tutorial-stats-row strong {
   color: var(--ink);
   font-size: 11px;
+}
+
+/* Adaptive header: keep the app name visible while there is room. */
+.topbar .brand {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.topbar .brand h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.topbar .topbar-drag {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.app-shell.is-mobile .topbar .brand h1 {
+  display: block;
+  max-width: none;
+  font-size: 17px;
+}
+
+@media (max-width: 520px) {
+  .topbar {
+    gap: 6px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .topbar .brand {
+    gap: 7px;
+  }
+
+  .topbar .brand h1,
+  .app-shell.is-mobile .topbar .brand h1 {
+    font-size: 17px;
+  }
+
+  .topbar .top-actions {
+    gap: 4px;
+  }
+
+  .topbar .window-separator {
+    display: none;
+  }
+
+  .topbar .icon-action,
+  .topbar .pause-all {
+    width: 30px;
+    height: 30px;
+  }
+
+  .topbar .window-action {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar .brand {
+    gap: 7px;
+  }
+
+  .topbar .brand h1,
+  .app-shell.is-mobile .topbar .brand h1 {
+    font-size: 16px;
+  }
+
+  .topbar .top-actions {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  .topbar .brand h1,
+  .app-shell.is-mobile .topbar .brand h1 {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 300px) {
+  .topbar .brand h1,
+  .app-shell.is-mobile .topbar .brand h1 {
+    display: none;
+  }
 }

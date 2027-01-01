@@ -12,6 +12,7 @@ mod state;
 mod timer;
 #[cfg(desktop)]
 mod tray;
+mod updater;
 
 use std::sync::Arc;
 
@@ -109,6 +110,7 @@ pub fn run() {
             commands::export_stats_file,
             commands::import_stats_json,
             commands::import_stats_file,
+            commands::install_update,
             commands::get_android_permissions,
             commands::open_android_settings,
             commands::update_settings,

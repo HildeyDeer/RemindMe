@@ -26,7 +26,7 @@ import {
 import { useAppState } from "./hooks/useAppState";
 import { useUpdateChecker } from "./hooks/useUpdateChecker";
 import { I18nProvider, useI18n } from "./i18n";
-import { hideMainWindow, minimizeMainWindow, openExternalUrl } from "./api";
+import { hideMainWindow, minimizeMainWindow } from "./api";
 import { takeAndroidAction, type AndroidAction } from "./api";
 import { IS_MOBILE } from "./platform";
 import { APP_VERSION } from "./version";
@@ -428,9 +428,10 @@ function AppView({ app }: { app: AppModel }) {
         !statsOpen && (
         <UpdateDialog
           update={updater.update}
+          installing={updater.installing}
           onClose={updater.dismissUpdate}
           onUpdate={() => {
-            void openExternalUrl(updater.update!.downloadUrl);
+            void updater.install();
           }}
         />
       )}

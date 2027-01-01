@@ -147,6 +147,16 @@ pub struct AndroidPermissionStatus {
 }
 
 #[tauri::command]
+pub async fn install_update(
+    app: tauri::AppHandle,
+    url: String,
+    sha256: String,
+    version: String,
+) -> Result<(), String> {
+    crate::updater::install_update(app, url, sha256, version).await
+}
+
+#[tauri::command]
 pub fn get_android_permissions(app: tauri::AppHandle) -> Result<AndroidPermissionStatus, String> {
     #[cfg(target_os = "android")]
     {

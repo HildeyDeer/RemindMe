@@ -447,7 +447,27 @@ fn launch_app() -> Result<(), String> {
         .map_err(|error| format!("Не удалось запустить RemindMe: {error}"))
 }
 
+fn silent_update() -> i32 {
+    if let Err(error) = install("ru".to_string(), false) {
+        eprintln!("Silent update failed: {error}");
+        return 1;
+    }
+    let temp = std::env::temp_dir();
+    if let Ok(current) = std::env::current_exe() {
+        if current.parent().is_some_and(|parent| same_path(parent, &temp)) {
+            schedule_delete_file(&current);
+        }
+    }
+    if launch_app().is_err() {
+        return 1;
+    }
+    0
+}
+
 fn main() {
+    if std::env::args().any(|arg| arg == "--silent-update") {
+        std::process::exit(silent_update());
+    }
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             installer_state,

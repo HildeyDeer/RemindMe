@@ -15,6 +15,7 @@ interface UpdateManifest {
   releaseUrl?: string;
   publishedAt?: string;
   downloads?: Partial<Record<Platform, string>>;
+  sha256?: Partial<Record<Platform, string>>;
 }
 
 interface GitHubReleaseAsset {
@@ -50,6 +51,7 @@ export interface AvailableUpdate {
   releaseUrl: string;
   downloadUrl: string;
   publishedAt: string;
+  sha256?: string;
 }
 
 export async function checkForUpdate(): Promise<AvailableUpdate | null> {
@@ -86,21 +88,23 @@ async function checkManifest(): Promise<ManifestResult> {
     }
 
     const releaseUrl = manifest.releaseUrl ?? RELEASES_PAGE;
-    const downloadUrl =
-      manifest.downloads?.[detectPlatform()] || releaseUrl;
+    const platform = detectPlatform();
+    const downloadUrl = manifest.downloads?.[platform] || releaseUrl;
+    const sha256 = manifest.sha256?.[platform] || undefined;
 
-    return {
-      ok: true,
-      update: {
-        currentVersion: APP_VERSION,
-        version: latestVersion,
-        title: manifest.title ?? `RemindMe ${latestVersion}`,
-        notes: manifest.notes ?? "",
-        releaseUrl,
-        downloadUrl,
-        publishedAt: manifest.publishedAt ?? ""
-      }
+    const update: AvailableUpdate = {
+      currentVersion: APP_VERSION,
+      version: latestVersion,
+      title: manifest.title ?? `RemindMe ${latestVersion}`,
+      notes: manifest.notes ?? "",
+      releaseUrl,
+      downloadUrl,
+      publishedAt: manifest.publishedAt ?? ""
     };
+    if (sha256) {
+      update.sha256 = sha256;
+    }
+    return { ok: true, update };
   } catch {
     return { ok: false };
   }

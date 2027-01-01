@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import {
+  installUpdate as installUpdateCommand,
+  openExternalUrl
+} from "../api";
 import { translate } from "../i18n";
 import type { Language } from "../types";
 import {
@@ -12,6 +16,7 @@ export type ToastTone = "info" | "error" | "success";
 
 export function useUpdateChecker(ready: boolean, language: Language) {
   const [checking, setChecking] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [update, setUpdate] = useState<AvailableUpdate | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<ToastTone>("info");
@@ -61,12 +66,41 @@ export function useUpdateChecker(ready: boolean, language: Language) {
     return () => window.clearTimeout(timeout);
   }, [message]);
 
+  const install = useCallback(async () => {
+    if (!update || installing) {
+      return;
+    }
+    if (!update.sha256) {
+      setMessageTone("info");
+      setMessage(translate(language, "update.manual"));
+      void openExternalUrl(update.downloadUrl);
+      setUpdate(null);
+      return;
+    }
+    setInstalling(true);
+    setMessageTone("info");
+    setMessage(translate(language, "update.downloading"));
+    try {
+      await installUpdateCommand(update.downloadUrl, update.sha256, update.version);
+      setMessageTone("success");
+      setMessage(translate(language, "update.installStarted"));
+      setUpdate(null);
+    } catch {
+      setMessageTone("error");
+      setMessage(translate(language, "update.installFailed"));
+    } finally {
+      setInstalling(false);
+    }
+  }, [installing, language, update]);
+
   return {
     checking,
+    installing,
     update,
     message,
     messageTone,
     check: () => void check(true),
+    install,
     dismissUpdate: () => setUpdate(null),
     clearMessage: () => setMessage(null)
   };

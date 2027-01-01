@@ -108,6 +108,29 @@ pub fn open_settings(app: &AppHandle, target: &str) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+pub fn install_update(
+    app: &AppHandle,
+    url: &str,
+    sha256: &str,
+    version: &str,
+) -> Result<(), String> {
+    let bridge = app
+        .try_state::<AndroidBridge>()
+        .ok_or_else(|| "Android bridge is unavailable".to_string())?;
+    bridge
+        .0
+        .run_mobile_plugin::<serde_json::Value>(
+            "installUpdate",
+            serde_json::json!({
+                "url": url,
+                "sha256": sha256,
+                "version": version
+            }),
+        )
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
 fn build_payload(state: &AppStateDto, alert: bool) -> AndroidTimerPayload {
     let en = state.settings.language.is_en();
     let paused = state.settings.paused_all;

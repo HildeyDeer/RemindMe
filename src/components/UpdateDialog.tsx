@@ -4,11 +4,17 @@ import { DialogFrame } from "./DialogFrame";
 
 interface UpdateDialogProps {
   update: AvailableUpdate;
+  installing: boolean;
   onClose: () => void;
   onUpdate: () => void;
 }
 
-export function UpdateDialog({ update, onClose, onUpdate }: UpdateDialogProps) {
+export function UpdateDialog({
+  update,
+  installing,
+  onClose,
+  onUpdate
+}: UpdateDialogProps) {
   const { t } = useI18n();
 
   return (
@@ -28,12 +34,13 @@ export function UpdateDialog({ update, onClose, onUpdate }: UpdateDialogProps) {
           <button
             type="button"
             className="button button-primary"
+            disabled={installing}
             onClick={() => {
               onUpdate();
               requestClose();
             }}
           >
-            {t("update.action")}
+            {installing ? t("update.installing") : t("update.action")}
           </button>
         </>
       )}

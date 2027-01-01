@@ -143,3 +143,11 @@ export function importStatsJson(json: string): Promise<void> {
 export function importStatsFile(path: string): Promise<void> {
   return invoke<void>("import_stats_file", { path });
 }
+
+export function installUpdate(
+  url: string,
+  sha256: string,
+  version: string
+): Promise<void> {
+  return invoke<void>("install_update", { url, sha256, version });
+}

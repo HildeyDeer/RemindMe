@@ -8,6 +8,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.4.0",
+    date: "01.01.2027",
+    changes: {
+      ru: [
+        "Приложение теперь само скачивает и устанавливает обновления: Windows — через тихий установщик, Linux AppImage — заменой файла, Android — через системный установщик APK.",
+        "Перед установкой проверяется SHA-256 обновления, а установщик запускается только для ссылок из релизов RemindMe.",
+        "В заголовке приложения название RemindMe больше не скрывается при небольшом сужении окна — оно остаётся видимым, пока действительно есть место.",
+        "Обновлён диалог обновления: кнопка показывает загрузку и установку."
+      ],
+      en: [
+        "The app now downloads and installs updates itself: Windows uses the silent installer, Linux AppImage replaces the file, and Android opens the system APK installer.",
+        "Updates are verified with SHA-256 before installation and only links from RemindMe releases are allowed.",
+        "The RemindMe name in the header no longer disappears at slightly narrow widths; it stays visible while there is room.",
+        "Updated the update dialog: the button shows download and installation progress."
+      ]
+    }
+  },
+  {
     version: "0.3.9",
     date: "01.01.2027",
     changes: {

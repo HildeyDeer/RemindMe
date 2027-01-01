@@ -13,7 +13,7 @@ It lives in the system tray and helps you take short breaks during work:
 - stand up and stretch;
 - rest your eyes.
 
-The current version is **0.3.9**.
+The current version is **0.4.0**.
 Repository: <https://github.com/HildeyDeer/RemindMe>
 
 ### Features
@@ -33,6 +33,7 @@ Repository: <https://github.com/HildeyDeer/RemindMe>
 - Russian and English interface with a language switch in the header.
 - Localized notifications, tray menu and window title.
 - Version button with changelog and update checks that avoid GitHub API rate limits.
+- Built-in updater: downloads, verifies SHA-256 and installs updates itself.
 - Android arm64 APK (beta).
 - Manual update-check results appear in a floating popup instead of shifting the layout.
 - Six-page guide covering reminders, water/workday, statuses, practice, settings and statistics.
@@ -110,7 +111,10 @@ shows its result in a small toast. If a newer release exists, an update dialog
 shows the version transition and release notes. “Update” opens the release page
 in the system browser. Update checks read the `update.json` manifest on the
 `main` branch first, so they do not depend on the rate-limited GitHub API. The
-public GitHub API is used only as a fallback. This is not a signed auto-updater.
+public GitHub API is used only as a fallback. When the manifest provides a
+SHA-256 checksum, the app downloads and installs the update itself: the silent
+installer on Windows, AppImage replacement on Linux and the system APK installer
+on Android.
 
 #### Pro statistics and keys
 
@@ -309,14 +313,14 @@ or build from source.
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.9_amd64.AppImage
-./RemindMe_0.3.9_amd64.AppImage
+chmod +x RemindMe_0.4.0_amd64.AppImage
+./RemindMe_0.4.0_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.9_amd64.deb
+sudo apt install ./RemindMe_0.4.0_amd64.deb
 ```
 
 Android: copy the APK to the device, allow installation from unknown sources
@@ -397,7 +401,7 @@ current water plan.
 - по желанию напоминает об отдыхе глаз.
 
 Приложение живёт в системном трее и не зависит от активности окна. Текущая
-версия — **0.3.9**.  
+версия — **0.4.0**.  
 Репозиторий: <https://github.com/HildeyDeer/RemindMe>
 
 ### Возможности
@@ -421,6 +425,7 @@ current water plan.
 - Русский и английский интерфейс с переключателем языка в шапке.
 - Локализованные уведомления, меню трея и заголовок окна.
 - Кнопка версии с changelog и проверкой обновлений без лимитов GitHub API.
+- Встроенное обновление: само скачивает, проверяет SHA-256 и устанавливает обновление.
 - APK для Android arm64 (бета).
 - Результат ручной проверки обновлений показывается во всплывающем попапе и не
   ломает вёрстку.
@@ -502,7 +507,9 @@ Snooze переносит только текущий сигнал и не ме�
 «Обновить» открывает страницу релиза в системном браузере. Сначала приложение
 читает манифест `update.json` в ветке `main`, поэтому проверка не зависит от
 лимитов GitHub API. Публичный GitHub API используется только как запасной
-источник. Это не подписанное автообновление.
+источник. Если в манифесте указан SHA-256, приложение само скачивает и
+устанавливает обновление: тихий установщик в Windows, замена AppImage в Linux и
+системный установщик APK в Android.
 
 #### Pro-статистика и ключи
 
@@ -703,14 +710,14 @@ Windows-`.exe` на Linux не запускается. Нужен AppImage, `.de
 AppImage:
 
 ```bash
-chmod +x RemindMe_0.3.9_amd64.AppImage
-./RemindMe_0.3.9_amd64.AppImage
+chmod +x RemindMe_0.4.0_amd64.AppImage
+./RemindMe_0.4.0_amd64.AppImage
 ```
 
 Debian/Ubuntu `.deb`:
 
 ```bash
-sudo apt install ./RemindMe_0.3.9_amd64.deb
+sudo apt install ./RemindMe_0.4.0_amd64.deb
 ```
 
 Android: скопируйте APK на устройство, разрешите установку из неизвестных

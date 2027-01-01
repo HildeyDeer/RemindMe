@@ -10,12 +10,17 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.webkit.WebView
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 
 @TauriPlugin
 class ReminderPlugin(private val hostActivity: Activity) : Plugin(hostActivity) {
@@ -146,6 +151,82 @@ class ReminderPlugin(private val hostActivity: Activity) : Plugin(hostActivity) 
     result.put("batteryOptimized", !ignoring)
     result.put("exactAlarms", exact)
     invoke.resolve(result)
+  }
+
+  @Command
+  fun installUpdate(invoke: Invoke) {
+    val args = invoke.getArgs()
+    val url = args.getString("url", null)
+    val expected = args.getString("sha256", null)
+    val version = args.getString("version", "update") ?: "update"
+    if (url.isNullOrBlank() || expected.isNullOrBlank()) {
+      invoke.reject("Missing update URL or checksum")
+      return
+    }
+    Thread {
+      try {
+        val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = File(hostActivity.cacheDir, "remindme-update-$safeVersion.apk")
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+          connectTimeout = 20_000
+          readTimeout = 120_000
+          instanceFollowRedirects = true
+          setRequestProperty("User-Agent", "RemindMe-Updater")
+        }
+        connection.inputStream.use { input ->
+          file.outputStream().use { output -> input.copyTo(output) }
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+          val buffer = ByteArray(8192)
+          while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            digest.update(buffer, 0, read)
+          }
+        }
+        val actual = digest.digest().joinToString("") {
+          (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+        if (!actual.equals(expected, ignoreCase = true)) {
+          file.delete()
+          throw IllegalStateException("Update checksum mismatch")
+        }
+        hostActivity.runOnUiThread {
+          try {
+            openUpdateInstaller(file)
+            invoke.resolve()
+          } catch (error: Exception) {
+            invoke.reject(error.message ?: "Could not open the installer")
+          }
+        }
+      } catch (error: Exception) {
+        invoke.reject(error.message ?: "Update download failed")
+      }
+    }.start()
+  }
+
+  private fun openUpdateInstaller(file: File) {
+    val uri = FileProvider.getUriForFile(
+      hostActivity,
+      "${hostActivity.packageName}.fileprovider",
+      file
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+      !hostActivity.packageManager.canRequestPackageInstalls()
+    ) {
+      hostActivity.startActivity(
+        Intent(
+          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          Uri.parse("package:${hostActivity.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      )
+      return
+    }
+    val install = Intent(Intent.ACTION_VIEW)
+      .setDataAndType(uri, "application/vnd.android.package-archive")
+      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    hostActivity.startActivity(install)
   }
 
   private fun startOrDetails(intent: Intent) {

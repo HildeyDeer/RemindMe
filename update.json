@@ -1,13 +1,18 @@
 {
-  "version": "0.3.9",
-  "title": "RemindMe 0.3.9",
+  "version": "0.4.0",
+  "title": "RemindMe 0.4.0",
   "publishedAt": "2027-01-01T00:00:00Z",
-  "releaseUrl": "https://github.com/HildeyDeer/RemindMe/releases/tag/v0.3.9",
-  "notes": "RemindMe 0.3.9\n\nEnglish\n- Tutorial slides polished: no clipped cards, cleaner statuses, matching practice squares, header buttons on slide 5 and mini statistics charts on slide 6.\n- Statistics redesigned with a goal ring, goal/average water lines, activity trend, hourly chart and best-day card.\n- Added JSON statistics export and import, including a mobile-friendly flow.\n- Improved mobile layout of the statistics dialog.\n\nРусский\n- Доработаны слайды обучения: карточки не обрезаются, статусы выровнены, квадраты практики одинаковые, 5-й слайд повторяет кнопки шапки, 6-й показывает мини-графики статистики.\n- Статистика переработана: кольцо цели, линии цели и среднего на графике воды, тренд активности, распределение по часам и карточка лучшего дня.\n- Добавлены экспорт и импорт статистики в JSON, включая мобильный сценарий.\n- Улучшена мобильная адаптация диалога статистики.",
+  "releaseUrl": "https://github.com/HildeyDeer/RemindMe/releases/tag/v0.4.0",
+  "notes": "RemindMe 0.4.0\n\nEnglish\n- The app now downloads and installs updates itself: silent installer on Windows, AppImage replacement on Linux, system APK installer on Android.\n- Updates are verified with SHA-256 before installing.\n- The header keeps the RemindMe name visible while there is room.\n- Update dialog shows download and installation progress.\n\nРусский\n- Приложение теперь само скачивает и устанавливает обновления: тихий установщик в Windows, замена AppImage в Linux, системный установщик APK в Android.\n- Перед установкой проверяется SHA-256.\n- В заголовке название RemindMe остаётся видимым, пока есть место.\n- Диалог обновления показывает загрузку и установку.",
   "downloads": {
-    "windows": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.9/RemindMe_0.3.9_x64-setup.exe",
-    "linux": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.9/RemindMe_0.3.9_amd64.AppImage",
-    "android": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.3.9/RemindMe_0.3.9_arm64.apk",
+    "windows": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.4.0/RemindMe_0.4.0_x64-setup.exe",
+    "linux": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.4.0/RemindMe_0.4.0_amd64.AppImage",
+    "android": "https://github.com/HildeyDeer/RemindMe/releases/download/v0.4.0/RemindMe_0.4.0_arm64.apk",
     "macos": ""
+  },
+  "sha256": {
+    "windows": "f69f2cad0725b5808af3532d1f6cb4a1c5661e649729c2f327b1c5935d9b698f",
+    "linux": "",
+    "android": "d7299a298e5fe7261ea16997e1e144a0d1500e95dc70439c9e072851ed025987"
   }
 }
